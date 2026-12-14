@@ -131,7 +131,7 @@ export function Graph({ data }: { data: GraphData }) {
         </p>
       </div>
       <aside className="panel node-panel">
-        <span className="eyebrow">SEÇİLİ VARLIK</span>
+        <span className="eyebrow">Seçili varlık</span>
         <h3>{node.kind === 'ip' ? 'IP adresi' : 'Domain'}</h3>
         <code className="break">{node.value}</code>
         <hr />

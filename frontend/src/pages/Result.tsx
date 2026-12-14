@@ -1,22 +1,10 @@
 import { useState, useEffect, FormEvent } from 'react';
-import {
-  LayoutDashboard,
-  ChevronLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Shield,
-  Layers,
-  Clock,
-  RefreshCw,
-  Download,
-  Network,
-  FileJson,
-  Check,
-  Info,
-} from 'lucide-react';
-import { api, Analysis, Config, stamp } from '../types';
-import { Badge, CopyButton, SourceCard } from '../components';
+import { ArrowLeft, RefreshCw, Download, Check } from 'lucide-react';
+import { api, Analysis, Config, kindNames, stamp, toneOf } from '../types';
+import { Badge, CopyButton, EvidenceStrip, SourceCard } from '../components';
 import { Graph } from '../Graph';
+
+const TABS = ['Genel Bakış', 'Kaynak Bulguları', 'İlişkiler', 'Ham Veri'] as const;
 
 export function Result({
   record,
@@ -68,57 +56,82 @@ export function Result({
     }
   }
   const sources = record.report.sources;
-  const available = sources.filter((s) => s.status === 'ok').length;
-  const hasGraph = record.relationships.edges.length > 0;
-  const vt = sources.find((s) => s.provider === 'virustotal' && s.status === 'ok');
-  const stats = vt?.data.stats as Record<string, number> | undefined;
+  const strip = sources.map((s) => ({ provider: s.provider, tone: toneOf(s) }));
+  const findings = strip.filter((s) => s.tone === 'finding').length;
+  const relationCount = record.relationships.edges.length;
+  const hasGraph = relationCount > 0;
+  const lead = findings
+    ? `${findings} kaynak bulgu bildirdi.`
+    : sources.some((s) => s.status === 'ok')
+      ? 'Hiçbir kaynak bulgu bildirmedi.'
+      : 'Kaynaklardan veri alınamadı.';
+
   return (
-    <div className="result-enter">
-      <div className="result-breadcrumb">
-        <button className="text-btn muted" onClick={onNew}>
-          <ChevronLeft size={15} /> Yeni araştırma
+    <div className="result">
+      <div className="result-bar">
+        <button className="text-btn" onClick={onNew}>
+          <ArrowLeft size={15} /> Yeni araştırma
         </button>
-        <span className="muted small">Analiz / {record.id.slice(0, 8)}</span>
+        <span className="muted">Kayıt {record.id.slice(0, 8)}</span>
       </div>
       {record.report.demo && (
-        <div className="notice">DEMO · Kurgusal bulgular · Canlı sorgu değil</div>
+        <div className="notice demo">DEMO · Kurgusal bulgular · Canlı sorgu değil</div>
       )}
-      <div className="result-header">
-        <div>
-          <div className="eyebrow">
-            GÖSTERGE RAPORU <span className="type-badge">{record.kind.toUpperCase()}</span>
-          </div>
-          <div className="result-indicator">
-            <h1>{record.indicator}</h1>
-            <CopyButton value={record.indicator} notify={notify} />
-          </div>
-          <div className="result-meta">
-            <Badge status={record.report.status} />
-            <span>
-              <Clock size={14} />
-              {stamp(record.created_at)}
+      <header className="result-header">
+        <p className="result-kind">
+          {kindNames[record.kind] || record.kind}
+          {record.report.indicator.original_input !== record.indicator && (
+            <span className="muted">
+              {' '}
+              girdi: <code>{record.report.indicator.original_input}</code>
             </span>
+          )}
+        </p>
+        <div className="result-indicator">
+          <h1>{record.indicator}</h1>
+          <CopyButton value={record.indicator} notify={notify} />
+        </div>
+        <div className="result-meta">
+          <Badge status={record.report.status} />
+          <span className="muted">{stamp(record.created_at)}</span>
+          <div className="result-actions">
+            <button onClick={() => onRun()}>
+              <RefreshCw size={15} /> Yeniden analiz
+            </button>
+            <button
+              onClick={() => download('stix')}
+              title="MISP, OpenCTI gibi platformlara aktarım"
+            >
+              <Download size={15} /> STIX 2.1
+            </button>
+            <button className="primary" onClick={() => download('json')}>
+              <Download size={15} /> JSON indir
+            </button>
           </div>
         </div>
-        <div className="result-actions">
-          <button onClick={() => onRun()}>
-            <RefreshCw size={16} /> Yeniden analiz
-          </button>
-          <button onClick={() => download('stix')} title="STIX 2.1 paketi (MISP, OpenCTI vb.)">
-            <Download size={16} /> STIX 2.1
-          </button>
-          <button className="primary" onClick={() => download('json')}>
-            <Download size={16} /> JSON indir
-          </button>
+      </header>
+
+      <section className="verdictless" aria-label="Kaynak ifadeleri özeti">
+        <EvidenceStrip items={strip} />
+        <div className="summary">
+          <p className={'summary-lead ' + (findings ? 'has-finding' : '')}>{lead}</p>
+          <p className="summary-text">{record.summary.headline}</p>
+          {record.summary.differences.map((d) => (
+            <p className="summary-diff" key={d}>
+              {d}
+            </p>
+          ))}
+          <p className="summary-next">
+            <strong>Sonraki adım:</strong> {record.summary.actions[0]}
+          </p>
+          <p className="summary-note">
+            Platform birleşik risk puanı üretmez. Kayıt bulunmaması güvenli olduğu anlamına gelmez.
+          </p>
         </div>
-      </div>
+      </section>
+
       <div className="result-tabs" role="tablist" aria-label="Analiz bölümleri">
-        {[
-          { label: 'Genel Bakış', icon: LayoutDashboard },
-          { label: 'Kaynak Bulguları', icon: Layers },
-          { label: 'İlişkiler', icon: Network },
-          { label: 'Ham Veri', icon: FileJson },
-        ].map(({ label, icon: Icon }) => (
+        {TABS.map((label) => (
           <button
             key={label}
             role="tab"
@@ -145,21 +158,15 @@ export function Result({
               tabs[next].click();
             }}
             disabled={label === 'İlişkiler' && !hasGraph}
+            title={label === 'İlişkiler' && !hasGraph ? 'Kaynaklar ilişki bildirmedi' : undefined}
             onClick={() => setTab(label)}
           >
-            <Icon size={16} />
             {label}
-            {label === 'İlişkiler' && (
-              <span className="count">{record.relationships.edges.length}</span>
-            )}
+            {label === 'İlişkiler' && <span className="count">{relationCount}</span>}
           </button>
         ))}
       </div>
-      {!hasGraph && (
-        <p className="muted small relation-note">
-          İlişkiler: kaynaklar bu analiz için ilişki verisi bildirmedi.
-        </p>
-      )}
+
       <div
         role="tabpanel"
         id="result-panel"
@@ -168,54 +175,8 @@ export function Result({
         className="tab-content"
       >
         {tab === 'Genel Bakış' && (
-          <>
-            <div className="result-grid">
-              <section
-                className={'panel verdict-panel ' + (record.summary.risk ? 'has-signal' : '')}
-              >
-                <div className="eyebrow">
-                  <Shield size={15} /> BULGU ÖZETİ
-                </div>
-                <h2>
-                  {record.summary.risk
-                    ? 'İncelenmesi gereken kaynak bulguları var'
-                    : available
-                      ? 'Kaynak verileri incelemeye hazır'
-                      : 'Değerlendirme için veri yetersiz'}
-                </h2>
-                <p>{record.summary.headline}</p>
-                <div className="verdict-foot">
-                  <span>
-                    {available}/{sources.length} kaynaktan veri
-                  </span>
-                  <span>Birleşik risk / güven puanı yok</span>
-                </div>
-              </section>
-              <section className="panel next-step">
-                <span className="eyebrow">
-                  <ArrowUpRight size={15} /> SONRAKİ ADIM
-                </span>
-                <h3>Kanıtı bağlamıyla doğrula.</h3>
-                <p>{record.summary.actions[0]}</p>
-                <small>Yerel kayıt kontrolü analist tarafından yapılır.</small>
-              </section>
-            </div>
-            {record.summary.differences.map((d) => (
-              <div className="notice" key={d}>
-                <Info size={18} />
-                {d}
-              </div>
-            ))}
-            <div className="section-head">
-              <div>
-                <h2>Kaynak kapsamı</h2>
-                <p>Sorgu zamanı, kaynağın veriyi güncellediği zaman değildir.</p>
-              </div>
-              <button className="text-btn" onClick={() => setTab('Kaynak Bulguları')}>
-                Ayrıntıları incele <ArrowRight size={15} />
-              </button>
-            </div>
-            <div className="source-grid">
+          <div className="result-columns">
+            <div className="testimonies">
               {sources.map((s) => (
                 <SourceCard
                   key={s.provider}
@@ -225,107 +186,59 @@ export function Result({
                 />
               ))}
             </div>
-            <div className="review-grid">
-              <section className="panel evidence-panel">
-                <h2>Değerlendirme bağlamı</h2>
-                <p>{record.summary.coverage}</p>
-                {stats ? (
-                  <div className="detection-bars">
-                    {Object.entries(stats).map(([key, value]) => (
-                      <div key={key}>
-                        <span>
-                          {(
-                            {
-                              malicious: 'Zararlı',
-                              suspicious: 'Şüpheli',
-                              harmless: 'Zararsız sınıflaması',
-                              undetected: 'Tespit yok',
-                            } as Record<string, string>
-                          )[key] || key}
-                        </span>
-                        <div>
-                          <i
-                            className={key}
-                            style={{
-                              width: `${Math.max(0, (value / Math.max(1, ...Object.values(stats))) * 100)}%`,
-                            }}
-                          />
-                        </div>
-                        <b>{value}</b>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="muted">
-                    Karşılaştırılabilir tespit istatistiği bildirilmedi. Eksik değerler sıfır kabul
-                    edilmez.
-                  </p>
-                )}
-                <p className="small muted">
-                  Tespit yokluğu güvenlik kanıtı değildir. Portlar ve host adları yalnızca ağ
-                  bağlamıdır.
+            <form className="review-form" onSubmit={save}>
+              <h2>Analist değerlendirmesi</h2>
+              <p className="muted">Bu bilgisayarda saklanır, dışa aktarılan raporlara eklenir.</p>
+              <label>
+                İnceleme durumu
+                <select value={state} onChange={(e) => setState(e.target.value)}>
+                  {config?.states.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Etiketler
+                <input
+                  value={tags}
+                  maxLength={300}
+                  onChange={(e) => setTags(e.target.value)}
+                  placeholder="olay-2026-01, oltalama"
+                />
+              </label>
+              <label>
+                Analist notu
+                <textarea
+                  value={notes}
+                  maxLength={10000}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ne gördün, neyi doğruladın, sırada ne var?"
+                  rows={5}
+                />
+              </label>
+              <small className="muted">
+                "Tamamlandı" bir inceleme durumudur, güvenli hükmü değildir.
+              </small>
+              {error && (
+                <p role="alert" className="field-error">
+                  {error}
                 </p>
-                {record.report.indicator.original_input !== record.indicator && (
-                  <>
-                    <h4>Özgün girdi</h4>
-                    <code className="break">{record.report.indicator.original_input}</code>
-                  </>
-                )}
-              </section>
-              <form className="panel review-form" onSubmit={save}>
-                <div className="section-head">
-                  <h2>Analist değerlendirmesi</h2>
-                  <span className="badge neutral">Yerel kayıt</span>
-                </div>
-                <label>
-                  İnceleme durumu
-                  <select value={state} onChange={(e) => setState(e.target.value)}>
-                    {config?.states.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Etiketler
-                  <input
-                    value={tags}
-                    maxLength={300}
-                    onChange={(e) => setTags(e.target.value)}
-                    placeholder="olay-2026-01, inceleme"
-                  />
-                </label>
-                <label>
-                  Analist notu
-                  <textarea
-                    value={notes}
-                    maxLength={10000}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Bulgular, bağlam ve sonraki adım…"
-                    rows={3}
-                  />
-                </label>
-                <small className="muted">Tamamlandı, güvenli hükmü değil inceleme durumudur.</small>
-                {error && (
-                  <p role="alert" className="field-error">
-                    {error}
-                  </p>
-                )}
-                <button className="primary" disabled={saving}>
-                  {saving ? 'Kaydediliyor…' : 'Değerlendirmeyi kaydet'}
-                  <Check size={15} />
-                </button>
-              </form>
-            </div>
-          </>
+              )}
+              <button className="primary" disabled={saving}>
+                <Check size={15} />
+                {saving ? 'Kaydediliyor…' : 'Değerlendirmeyi kaydet'}
+              </button>
+            </form>
+          </div>
         )}
         {tab === 'Kaynak Bulguları' && (
           <div className="technical-sources">
             {sources.map((s) => (
-              <section className="panel" key={s.provider}>
+              <section key={s.provider}>
                 <SourceCard provider={s.provider} source={s} retry={() => onRun([s.provider])} />
                 {s.status === 'ok' && (
                   <details>
-                    <summary>Teknik alanları göster</summary>
+                    <summary>Kaynağın döndürdüğü tüm alanlar</summary>
                     <dl className="technical-fields">
                       {Object.entries(s.data)
                         .filter(([, v]) => v !== null)
@@ -350,15 +263,13 @@ export function Result({
         )}
         {tab === 'İlişkiler' && hasGraph && <Graph key={record.id} data={record.relationships} />}
         {tab === 'Ham Veri' && (
-          <section className="panel raw-panel">
+          <section className="raw-panel">
             <div className="section-head">
-              <div>
-                <h2>Rapor verisi</h2>
-                <p>JSON tam kaynak bulgularını içerir; CSV sorgu ve inceleme özetidir.</p>
-              </div>
+              <p className="muted">
+                JSON tüm kaynak yanıtlarını içerir; CSV sorgu ve inceleme özetidir.
+              </p>
               <button onClick={() => download('csv')}>
-                <Download size={16} />
-                CSV özeti
+                <Download size={15} /> CSV özeti
               </button>
             </div>
             <pre>{JSON.stringify(record.report, null, 2)}</pre>

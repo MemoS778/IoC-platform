@@ -1,6 +1,16 @@
 import { useEffect, useRef, ReactNode } from 'react';
-import { Check, AlertTriangle, Minus, Clock, Copy, X, ArrowUpRight, Database } from 'lucide-react';
-import { Source, Row, providerNames, statusNames, stamp } from './types';
+import { Check, AlertTriangle, Minus, Clock, Copy, X, ArrowUpRight, RotateCw } from 'lucide-react';
+import {
+  Source,
+  Row,
+  Tone,
+  providerInfo,
+  providerNames,
+  statusNames,
+  stamp,
+  toneNames,
+  toneOf,
+} from './types';
 
 export function Badge({ status, children }: { status: string; children?: ReactNode }) {
   const good = ['ok', 'complete'].includes(status),
@@ -12,16 +22,18 @@ export function Badge({ status, children }: { status: string; children?: ReactNo
         'badge ' + (good ? 'good' : warn ? 'warn' : status === 'not_found' ? 'neutral' : 'bad')
       }
     >
-      <Icon size={12} />
+      <Icon size={12} aria-hidden />
       {children || statusNames[status] || status}
     </span>
   );
 }
+
 export function CopyButton({ value, notify }: { value: string; notify: (s: string) => void }) {
   return (
     <button
       className="icon-btn"
       aria-label="Göstergeyi kopyala"
+      title="Kopyala"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
@@ -31,21 +43,34 @@ export function CopyButton({ value, notify }: { value: string; notify: (s: strin
         }
       }}
     >
-      <Copy size={17} />
+      <Copy size={16} />
     </button>
   );
 }
+
 export function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="empty">
-      <div className="empty-icon">
-        <Database size={27} />
-      </div>
+      <StripMark />
       <h3>{title}</h3>
       <p>{children}</p>
     </div>
   );
 }
+
+/** Marka işareti: beş kaynak, beş farklı ifade. Kanıt şeridinin küçültülmüş hali. */
+export function StripMark({ size = 22 }: { size?: number }) {
+  return (
+    <svg className="strip-mark" width={size} height={size} viewBox="0 0 22 22" aria-hidden>
+      <rect x="1" y="3" width="3" height="16" rx="1" className="m-finding" />
+      <rect x="5.5" y="3" width="3" height="16" rx="1" className="m-context" />
+      <rect x="10" y="3" width="3" height="16" rx="1" className="m-clean" />
+      <rect x="14.5" y="3" width="3" height="16" rx="1" className="m-silent" />
+      <rect x="19" y="3.5" width="2" height="15" rx="1" className="m-unreachable" />
+    </svg>
+  );
+}
+
 export function Modal({
   title,
   children,
@@ -83,7 +108,7 @@ export function Modal({
         <header>
           <h2>{title}</h2>
           <button className="icon-btn" aria-label="Kapat" onClick={onClose}>
-            <X size={20} />
+            <X size={18} />
           </button>
         </header>
         {children}
@@ -91,6 +116,47 @@ export function Modal({
     </dialog>
   );
 }
+
+/** Kaynakların ifadelerini tek bakışta gösteren şerit. Hüküm üretmez; her bölüm bir kaynaktır. */
+export function EvidenceStrip({
+  items,
+  mini = false,
+}: {
+  items: { provider: string; tone: Tone }[];
+  mini?: boolean;
+}) {
+  const counts = items.reduce<Record<string, number>>(
+    (acc, i) => ({ ...acc, [i.tone]: (acc[i.tone] || 0) + 1 }),
+    {},
+  );
+  const summary = Object.entries(counts)
+    .map(([tone, n]) => `${n} ${toneNames[tone as Tone].toLocaleLowerCase('tr')}`)
+    .join(', ');
+  if (mini)
+    return (
+      <span className="strip mini" role="img" aria-label={`${items.length} kaynak: ${summary}`}>
+        {items.map((i) => (
+          <i
+            key={i.provider}
+            className={'seg tone-' + i.tone}
+            title={`${providerNames[i.provider] || i.provider}: ${toneNames[i.tone]}`}
+          />
+        ))}
+      </span>
+    );
+  return (
+    <ol className="strip" aria-label={`Kaynak ifadeleri: ${summary}`}>
+      {items.map((i) => (
+        <li key={i.provider} className={'seg tone-' + i.tone}>
+          <span className="seg-name">{providerNames[i.provider] || i.provider}</span>
+          <span className="seg-tone">{toneNames[i.tone]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Bir kaynağın ifadesi: ne söyledi, hangi bilgileri verdi, ne zaman. */
 export function SourceCard({
   source,
   provider,
@@ -100,54 +166,75 @@ export function SourceCard({
   provider: string;
   retry?: () => void;
 }) {
+  const tone = toneOf(source);
+  const info = providerInfo[provider] || { name: provider, category: '' };
   return (
-    <article className={'source-card ' + (!source ? 'pending' : '')}>
-      <div className="source-top">
-        <span className={'provider-icon ' + provider}>{providerNames[provider]?.slice(0, 1)}</span>
-        <strong>{providerNames[provider]}</strong>
-        {source ? (
-          <Badge status={source.status} />
-        ) : (
+    <article className={'testimony tone-' + tone} aria-busy={!source}>
+      <span className="t-rule" aria-hidden />
+      <header className="t-head">
+        <div>
+          <h3>{info.name}</h3>
+          <span className="t-category">{info.category}</span>
+        </div>
+        {!source ? (
           <span className="badge neutral">Bekleniyor</span>
-        )}
-      </div>
+        ) : source.status !== 'ok' ? (
+          <Badge status={source.status} />
+        ) : null}
+      </header>
       {source ? (
         <>
-          <p className="source-finding">{source.finding}</p>
-          {source.message && <p className="muted small">{source.message}</p>}
-          <div className="source-times">
+          <p className="t-finding">
+            <span className="t-tone">{toneNames[tone]}.</span> {source.finding}
+          </p>
+          {source.facts && source.facts.length > 0 && (
+            <dl className="t-facts">
+              {source.facts.map((f, i) => (
+                <div key={f.label + i}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {source.message && source.message !== source.finding && (
+            <p className="t-message">{source.message}</p>
+          )}
+          <footer className="t-meta">
             <span>
-              {source.cached ? 'Önbellekteki verinin alınması' : 'Sorgu / alınma'}
-              <b>{stamp(source.retrieved_at)}</b>
+              {source.cached ? 'Önbellekten' : 'Sorgulandı'} <b>{stamp(source.retrieved_at)}</b>
             </span>
-            <span>
-              Kaynak analiz zamanı<b>{stamp(source.source_updated_at)}</b>
-            </span>
-            {source.retry_at && (
+            {source.source_updated_at && (
               <span>
-                Yeniden deneme<b>{stamp(source.retry_at)}</b>
+                Kaynak verisi <b>{stamp(source.source_updated_at)}</b>
               </span>
             )}
-          </div>
-          {source.report_url && (
-            <a
-              className="text-btn"
-              href={source.report_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Kaynak raporunu aç <ArrowUpRight size={14} />
-            </a>
-          )}
-          {retry && !['ok', 'not_found'].includes(source.status) && (
-            <button className="text-btn" onClick={retry}>
-              Yalnızca bu kaynağı dene <ArrowUpRight size={14} />
-            </button>
-          )}
+            {source.retry_at && (
+              <span>
+                Yeniden deneme <b>{stamp(source.retry_at)}</b>
+              </span>
+            )}
+            <span className="t-links">
+              {source.report_url && (
+                <a
+                  className="text-btn"
+                  href={source.report_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Kaynakta aç <ArrowUpRight size={13} />
+                </a>
+              )}
+              {retry && !['ok', 'not_found'].includes(source.status) && (
+                <button className="text-btn" onClick={retry}>
+                  <RotateCw size={13} /> Yalnızca bu kaynağı dene
+                </button>
+              )}
+            </span>
+          </footer>
         </>
       ) : (
         <div className="skeleton-block" aria-label="Kaynak yanıtı bekleniyor">
-          <i />
           <i />
           <i />
         </div>
@@ -155,6 +242,7 @@ export function SourceCard({
     </article>
   );
 }
+
 export function HistoryTable({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
   return (
     <div className="table-scroll">
@@ -162,13 +250,10 @@ export function HistoryTable({ rows, open }: { rows: Row[]; open: (id: string) =
         <thead>
           <tr>
             <th>Gösterge</th>
-            <th>Tür</th>
-            <th>Sonuç</th>
-            <th>Kaynak kapsamı</th>
-            <th>Tarih · UTC</th>
-            <th>
-              <span className="sr-only">İşlem</span>
-            </th>
+            <th>Kaynak ifadeleri</th>
+            <th>Sorgu</th>
+            <th>İnceleme</th>
+            <th>Tarih (UTC)</th>
           </tr>
         </thead>
         <tbody>
@@ -184,29 +269,17 @@ export function HistoryTable({ rows, open }: { rows: Row[]; open: (id: string) =
                 >
                   {row.indicator}
                 </button>
-                <span className="small muted row-sub">{row.state}</span>
+                <span className="row-sub">{row.kind.toUpperCase()}</span>
               </td>
               <td>
-                <span className="type-badge">{row.kind.toUpperCase()}</span>
+                {row.strip ? <EvidenceStrip items={row.strip} mini /> : null}
+                {row.flagged && <span className="signal-label">Bulgu var</span>}
               </td>
               <td>
                 <Badge status={row.result_status} />
-                {row.flagged && <span className="signal-label">! Kaynak bulgusu</span>}
               </td>
-              <td className="muted small">{row.coverage}</td>
-              <td className="small muted">{stamp(row.created_at)}</td>
-              <td>
-                <button
-                  className="icon-btn"
-                  aria-label={`${row.indicator} incele`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    open(row.id);
-                  }}
-                >
-                  <ArrowUpRight size={16} />
-                </button>
-              </td>
+              <td className="muted">{row.state}</td>
+              <td className="muted nowrap">{stamp(row.created_at)}</td>
             </tr>
           ))}
         </tbody>

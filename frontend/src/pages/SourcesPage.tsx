@@ -1,5 +1,5 @@
-import { Activity, RefreshCw, Check, Info } from 'lucide-react';
-import { api, Config, Source, stamp } from '../types';
+import { RefreshCw, Activity, ArrowUpRight } from 'lucide-react';
+import { api, Config, Provider, Source, kindNames, stamp } from '../types';
 import { Badge } from '../components';
 
 export function SourcesPage({
@@ -19,13 +19,25 @@ export function SourcesPage({
   testSource: (id: string) => Promise<void>;
   sourceTests: Record<string, Source>;
 }) {
+  const providers = config?.providers || [];
+  const groups: [string, string, Provider[]][] = [
+    [
+      'Hazır kaynaklar',
+      'Hesap veya anahtar gerektirmez, ücretsizdir. İlk açılışta tehdit listeleri arka planda indirilir.',
+      providers.filter((p) => !p.requires_key),
+    ],
+    [
+      'Anahtar gerektiren kaynaklar',
+      'Ücretsiz hesap açıp anahtarını sunucuya tanımlarsan kullanılır. Anahtar tarayıcıya gönderilmez.',
+      providers.filter((p) => p.requires_key),
+    ],
+  ];
   return (
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">VERİNİN ARKASINDAKİ KAYNAKLAR</span>
-          <h1>İstihbarat kaynakları</h1>
-          <p>Kaynak kapsamını ve yapılandırmayı yönet. Bağlantıyı ayrı doğrula.</p>
+          <h1>Kaynaklar</h1>
+          <p>Her gösterge seçtiğin kaynaklara sorulur. Her kaynak kendi ifadesini verir.</p>
         </div>
         <button
           onClick={() =>
@@ -35,78 +47,82 @@ export function SourcesPage({
               .catch(fail)
           }
         >
-          <RefreshCw size={16} /> Yenile
+          <RefreshCw size={15} /> Yenile
         </button>
       </div>
-      <div className="source-grid">
-        {config?.providers.map((p) => (
-          <section className="panel configuration-card" key={p.id}>
-            <div className="source-top">
-              <span className={'provider-icon ' + p.id}>{p.name[0]}</span>
-              <h2>{p.name}</h2>
+      {groups.map(([title, note, items]) =>
+        items.length ? (
+          <section className="source-group" key={title}>
+            <div className="section-head">
+              <h2>{title}</h2>
+              <p className="muted">{note}</p>
             </div>
-            <span className={'badge ' + (p.configured ? 'good' : 'warn')}>
-              {p.configured ? <Check size={13} /> : <Info size={13} />}{' '}
-              {p.configured ? 'Yapılandırılmış' : 'Anahtar gerekli'}
-            </span>
-            <p>
-              {p.id === 'internetdb'
-                ? 'Portlar, host adları ve pasif ağ görünürlüğü.'
-                : p.id === 'virustotal'
-                  ? 'IP, domain ve dosya hash’leri için mevcut analiz raporları.'
-                  : 'IP adreslerine ilişkin kötüye kullanım raporları.'}
-            </p>
-            <div className="type-list">
-              {p.types.map((t) => (
-                <span className="type-badge" key={t}>
-                  {t.toUpperCase()}
-                </span>
+            <div className="source-list">
+              {items.map((p) => (
+                <article className="configuration-card" key={p.id}>
+                  <div className="cfg-main">
+                    <div className="cfg-title">
+                      <h3>{p.name}</h3>
+                      <span className={'badge ' + (p.configured ? 'good' : 'warn')}>
+                        {!p.requires_key
+                          ? 'Hazır'
+                          : p.configured
+                            ? 'Yapılandırılmış'
+                            : 'Anahtar gerekli'}
+                      </span>
+                    </div>
+                    <p className="cfg-category">{p.category}</p>
+                    <p>{p.description}</p>
+                    <p className="type-list">
+                      {p.types.map((t) => kindNames[t] || t).join(', ')}
+                      {p.homepage && (
+                        <a href={p.homepage} target="_blank" rel="noopener noreferrer">
+                          Kaynağın sitesi <ArrowUpRight size={12} />
+                        </a>
+                      )}
+                    </p>
+                    {p.env && (
+                      <div className="key-instructions">
+                        <p>
+                          Sunucuda <code>{p.env}</code> ortam değişkenini veya proje kökündeki{' '}
+                          <code>secrets.toml</code> dosyasını tanımla, sonra Yenile'ye bas.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="cfg-test">
+                    <button
+                      className="secondary"
+                      disabled={!!testing}
+                      onClick={() => void testSource(p.id)}
+                    >
+                      <Activity size={15} />
+                      {testing === p.id ? 'Test ediliyor…' : 'Kaynağı test et'}
+                    </button>
+                    {sourceTests[p.id] ? (
+                      <div className="test-result">
+                        <Badge status={sourceTests[p.id].status} />
+                        <p>
+                          {sourceTests[p.id].cached
+                            ? 'Önbellek kullanıldı; canlı bağlantı doğrulanmadı.'
+                            : sourceTests[p.id].status === 'ok'
+                              ? 'Bu testte veri alındı.'
+                              : sourceTests[p.id].message}
+                        </p>
+                        <small className="muted">{stamp(sourceTests[p.id].retrieved_at)}</small>
+                      </div>
+                    ) : (
+                      <small className="muted">
+                        Örnek bir gösterge sorgular. Geçmişe kaydedilmez.
+                      </small>
+                    )}
+                  </div>
+                </article>
               ))}
             </div>
-            {p.env && (
-              <div className="key-instructions">
-                <small>Sunucu ortam değişkeni</small>
-                <code>{p.env}</code>
-                <p>
-                  Anahtarı sunucunun ortamında veya proje kökündeki secrets.toml dosyasında
-                  tanımlayın. Anahtar tarayıcıya gönderilmez.
-                </p>
-              </div>
-            )}
-            <button
-              className="secondary full"
-              disabled={!!testing}
-              onClick={() => void testSource(p.id)}
-            >
-              <Activity size={16} />
-              {testing === p.id ? 'Test ediliyor…' : 'Kaynağı test et'}
-            </button>
-            <small className="muted">
-              1.1.1.1 sorgusu; önbellek yoksa kotayı kullanır. Geçmişe kaydedilmez.
-            </small>
-            {sourceTests[p.id] && (
-              <div className="test-result">
-                <Badge status={sourceTests[p.id].status} />
-                <p>
-                  {sourceTests[p.id].cached
-                    ? 'Önbellek kullanıldı; canlı bağlantı doğrulanmadı.'
-                    : sourceTests[p.id].status === 'ok'
-                      ? 'Bu testte veri alındı.'
-                      : sourceTests[p.id].message}
-                </p>
-                <small>{stamp(sourceTests[p.id].retrieved_at)}</small>
-              </div>
-            )}
           </section>
-        ))}
-      </div>
-      <div className="notice">
-        <Info size={17} />
-        <p>
-          Yapılandırılmış olmak sağlıklı bağlantı anlamına gelmez. Kaynakların hesap kotası ve
-          kullanım koşulları geçerlidir.
-        </p>
-      </div>
+        ) : null,
+      )}
     </>
   );
 }

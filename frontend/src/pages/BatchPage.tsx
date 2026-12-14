@@ -113,7 +113,6 @@ export function BatchPage({
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">ÇOKLU GÖSTERGE</span>
           <h1>Toplu analiz</h1>
           <p>
             En fazla 50 IP, domain veya hash'i satır, virgül ya da boşlukla ayırarak yapıştırın.

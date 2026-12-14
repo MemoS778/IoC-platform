@@ -39,7 +39,7 @@ test('sources page shows configuration state and never asks for the key in the b
       sourceTests={{}}
     />,
   );
-  expect(screen.getByText('Yapılandırılmış')).toBeVisible();
+  expect(screen.getByText('Hazır')).toBeVisible();
   expect(screen.getByText('Anahtar gerekli')).toBeVisible();
   expect(screen.getByText('VIRUSTOTAL_API_KEY')).toBeVisible();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

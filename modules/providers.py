@@ -15,7 +15,7 @@ from utils.indicators import parse_indicator
 PROVIDERS = {
     "threatfeeds": {"name": "Açık Tehdit Listeleri", "types": ("ip", "domain"), "key": None, "interval": 0, "daily": 100000, "ttl": 3600,
                     "category": "Tehdit listesi", "homepage": "https://feodotracker.abuse.ch/",
-                    "description": "Feodo Tracker C2, Tor çıkış düğümleri, Emerging Threats, Spamhaus DROP ve Phishing.Database listelerinde eşleşme."},
+                    "description": "Feodo Tracker C2, Tor çıkış düğümleri, Emerging Threats, Spamhaus DROP, URLhaus ve oltalama alan adı listelerinde eşleşme."},
     "greynoise": {"name": "GreyNoise", "types": ("ip",), "key": None, "interval": 2, "daily": 50, "ttl": 21600,
                   "category": "İnternet taraması", "homepage": "https://viz.greynoise.io/",
                   "description": "IP'nin internet genelinde tarama yaparken görülüp görülmediği ve sınıflaması (Community API)."},
@@ -23,7 +23,7 @@ PROVIDERS = {
                    "category": "Ağ görünürlüğü", "homepage": "https://internetdb.shodan.io/",
                    "description": "Açık portlar, host adları, CPE ve olası CVE kayıtları (Shodan, haftalık)."},
     "rdap": {"name": "RDAP", "types": ("ip", "domain"), "key": None, "interval": 1, "daily": 2000, "ttl": 86400,
-             "category": "Kayıt / sahiplik", "homepage": "https://about.rdap.org/",
+             "category": "Kayıt ve sahiplik", "homepage": "https://about.rdap.org/",
              "description": "IP bloğu sahibi ve ülke; alan adı için kayıt kuruluşu, kayıt tarihi ve yaşı."},
     "dns": {"name": "DNS", "types": ("domain",), "key": None, "interval": 0, "daily": 10000, "ttl": 3600,
             "category": "Altyapı", "homepage": "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/",

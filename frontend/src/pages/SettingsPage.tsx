@@ -15,7 +15,6 @@ export function SettingsPage({
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">SANA UYGUN BİR ÇALIŞMA ALANI</span>
           <h1>Ayarlar</h1>
           <p>Görünüm tercihleri yalnızca bu tarayıcıda saklanır.</p>
         </div>

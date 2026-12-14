@@ -5,7 +5,12 @@ export type Provider = {
   configured: boolean;
   requires_key: boolean;
   env: string | null;
+  description?: string;
+  category?: string;
+  homepage?: string;
 };
+export type Tone = 'finding' | 'context' | 'clean' | 'silent' | 'unreachable' | 'pending';
+export type Fact = { label: string; value: string };
 export type Source = {
   provider: string;
   status: string;
@@ -16,6 +21,8 @@ export type Source = {
   cached: boolean;
   retry_at?: string;
   report_url?: string;
+  facts?: Fact[];
+  tone?: Tone;
   data: Record<string, unknown>;
 };
 export type Summary = {
@@ -64,6 +71,7 @@ export type Row = {
   flagged: boolean;
   coverage: string;
   headline: string;
+  strip?: { provider: string; tone: Tone }[];
 };
 export type Config = {
   providers: Provider[];
@@ -95,10 +103,40 @@ export type BatchJob = {
   items: BatchItem[];
   error?: string;
 };
-export const providerNames: Record<string, string> = {
-  internetdb: 'InternetDB',
-  virustotal: 'VirusTotal',
-  abuseipdb: 'AbuseIPDB',
+export const providerInfo: Record<string, { name: string; category: string }> = {
+  threatfeeds: { name: 'Açık Tehdit Listeleri', category: 'Tehdit listesi' },
+  greynoise: { name: 'GreyNoise', category: 'İnternet taraması' },
+  internetdb: { name: 'InternetDB', category: 'Ağ görünürlüğü' },
+  rdap: { name: 'RDAP', category: 'Kayıt ve sahiplik' },
+  dns: { name: 'DNS', category: 'Altyapı' },
+  hashlookup: { name: 'CIRCL hashlookup', category: 'Bilinen dosya' },
+  virustotal: { name: 'VirusTotal', category: 'Çoklu motor taraması' },
+  abuseipdb: { name: 'AbuseIPDB', category: 'Kötüye kullanım raporu' },
+};
+export const providerNames: Record<string, string> = Object.fromEntries(
+  Object.entries(providerInfo).map(([id, info]) => [id, info.name]),
+);
+export const toneNames: Record<Tone, string> = {
+  finding: 'Bulgu bildirdi',
+  context: 'Bağlam bildirdi',
+  clean: 'Bulgu bildirmedi',
+  silent: 'Kaydı yok',
+  unreachable: 'Ulaşılamadı',
+  pending: 'Bekleniyor',
+};
+export function toneOf(source?: Source): Tone {
+  if (!source) return 'pending';
+  if (source.tone) return source.tone;
+  return source.status === 'ok'
+    ? 'clean'
+    : source.status === 'not_found'
+      ? 'silent'
+      : 'unreachable';
+}
+export const kindNames: Record<string, string> = {
+  ip: 'IP adresi',
+  domain: 'Alan adı',
+  hash: 'Dosya hash',
 };
 export const statusNames: Record<string, string> = {
   ok: 'Veri alındı',

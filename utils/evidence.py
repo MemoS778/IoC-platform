@@ -7,7 +7,7 @@ REPORT_LABELS = {"complete": "Sorgular tamamlandı", "partial": "Kısmi sonuç",
 
 def source_finding(source):
     if source["status"] == "not_found":
-        return "Bu kaynakta kayıt yok; güvenli olduğu anlamına gelmez."
+        return source.get("message") or "Bu kaynakta kayıt yok; güvenli olduğu anlamına gelmez."
     if source["status"] != "ok":
         return "Bu kaynaktan veri alınamadı."
     data = source["data"]
@@ -28,7 +28,7 @@ def source_finding(source):
         if data.get("riot"):
             return f"Bilinen iş servisi (RIOT): {data.get('name') or 'adı bildirilmedi'}."
         if data.get("noise"):
-            labels = {"malicious": "kötü niyetli", "benign": "zararsız", "unknown": "bilinmeyen"}
+            labels = {"malicious": "kötü niyetli", "benign": "zararsız", "unknown": "bilinmiyor"}
             return f"İnternet taraması yapıyor · sınıflama: {labels.get(data.get('classification'), data.get('classification'))}."
         return "Tarama faaliyeti gözlenmedi."
     if source["provider"] == "rdap":
@@ -142,7 +142,8 @@ def source_facts(source):
         add("Kontrol edilen liste", f"{sum(1 for l in lists if l.get('ok'))} / {len(lists)}")
     elif provider == "greynoise":
         add("Tarama gözlendi", "Evet" if data.get("noise") else "Hayır")
-        add("Sınıflama", data.get("classification"))
+        add("Sınıflama", {"malicious": "Kötü niyetli", "benign": "Zararsız", "unknown": "Bilinmiyor"}.get(
+            data.get("classification"), data.get("classification")))
         add("Ad", data.get("name"))
         add("Son görülme", _date(data.get("last_seen")))
     elif provider == "rdap":
@@ -155,6 +156,9 @@ def source_facts(source):
             add("Alan adı yaşı", f"{data['age_days']} gün")
     elif provider == "dns":
         for record, values in (data.get("records") or {}).items():
+            if record == "TXT":  # Uzun doğrulama kayıtları özeti boğar; ham veride kalır.
+                add("TXT kaydı", f"{len(values)} adet")
+                continue
             add(record, values[:6] + ([f"+{len(values) - 6}"] if len(values) > 6 else []))
     elif provider == "hashlookup":
         for label, key in (("Dosya adı", "file_name"), ("Boyut (bayt)", "file_size"), ("Tür", "mimetype"),
@@ -177,3 +181,42 @@ def source_facts(source):
         add("ISP", data.get("isp"))
         add("Kullanım türü", data.get("usageType"))
     return facts
+
+
+def source_tone(source):
+    """Kanıt şeridi için kaynak tonu: finding, context, clean, silent, unreachable.
+
+    finding: kaynak olumsuz bir bulgu bildirdi. context: dikkat gerektiren ama tek başına
+    zararlılık bildirmeyen bağlam (Tor, tarama, genç alan adı, olası CVE).
+    """
+    status = source["status"]
+    if status == "not_found":
+        return "silent"
+    if status != "ok":
+        return "unreachable"
+    data, provider = source["data"], source["provider"]
+    if provider == "virustotal":
+        stats = data.get("stats") or {}
+        if stats.get("malicious", 0) > 0 or stats.get("suspicious", 0) > 0:
+            return "finding"
+    elif provider == "abuseipdb":
+        if (data.get("totalReports") or 0) > 0:
+            return "finding"
+    elif provider == "threatfeeds":
+        categories = [m.get("category") for m in data.get("matches") or []]
+        if any(c != "Tor çıkış düğümü" for c in categories):
+            return "finding"
+        if categories:
+            return "context"
+    elif provider == "greynoise":
+        if data.get("classification") == "malicious":
+            return "finding"
+        if data.get("noise"):
+            return "context"
+    elif provider == "rdap":
+        if data.get("age_days") is not None and data["age_days"] < 30:
+            return "context"
+    elif provider == "internetdb":
+        if data.get("vulns"):
+            return "context"
+    return "clean"

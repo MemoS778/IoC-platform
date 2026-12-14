@@ -32,7 +32,10 @@ test('partial failure does not hide available evidence or imply safety', () => {
   );
   expect(screen.getByText('443 portu bildirildi.')).toBeVisible();
   expect(screen.getByText('Zaman aşımı')).toBeVisible();
-  expect(screen.getAllByText('Kaynak bildirmedi')).toHaveLength(2);
+  // Kaynak veri zamanı bilinmiyorsa uydurulmaz; satır hiç gösterilmez.
+  document
+    .querySelectorAll('.t-meta')
+    .forEach((meta) => expect(meta.textContent).not.toContain('Kaynak verisi'));
   expect(screen.queryByText('Güvenli')).not.toBeInTheDocument();
 });
 test('pending source has no fabricated percentage or verdict', () => {

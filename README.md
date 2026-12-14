@@ -8,9 +8,24 @@ kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 
 ## Özellikler
 
-- **InternetDB:** Anahtar gerektirmeyen IP ağ görünürlüğü; port, host, CPE ve olası CVE kayıtları.
-- **VirusTotal:** Kendi API anahtarınızla IP, domain ve MD5/SHA1/SHA256 raporları.
-- **AbuseIPDB:** Kendi API anahtarınızla IP kötüye kullanım verileri.
+Kurulumdan hemen sonra, **hiçbir hesap veya anahtar olmadan** gerçek veriyle çalışır:
+
+| Kaynak | Gösterge | Ne söyler |
+|---|---|---|
+| **Açık tehdit listeleri** | IP, alan adı | abuse.ch Feodo Tracker (botnet C2), Tor çıkış düğümleri, Emerging Threats ele geçirilmiş IP'ler, Spamhaus DROP, URLhaus ve oltalama alan adı listeleri |
+| **GreyNoise Community** | IP | İnternet taraması yapıp yapmadığı ve sınıflaması |
+| **InternetDB** | IP | Açık portlar, host adları, CPE ve olası CVE kayıtları |
+| **RDAP** | IP, alan adı | Ağ sahibi ve aralığı; kayıt kuruluşu, kayıt tarihi ve alan adı yaşı |
+| **DNS** (Cloudflare DoH) | Alan adı | A, AAAA, MX, NS, TXT kayıtları; ilişki grafiğine IP ve sunucu bağlantıları |
+| **CIRCL hashlookup** | Hash | Dosyanın NSRL gibi bilinen dosya veritabanlarında olup olmadığı |
+
+İsteğe bağlı, ücretsiz hesap anahtarıyla:
+
+- **VirusTotal:** IP, domain ve MD5/SHA1/SHA256 için motor tespitleri.
+- **AbuseIPDB:** IP kötüye kullanım raporları.
+
+Tehdit listeleri uygulama açılırken arka planda indirilir, `data/feeds/` altında saklanır
+ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 - Kaynak bazlı sonuç, hata, zaman ve önbellek bilgisi.
 - Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
 - Analist notları, etiketler ve inceleme durumu.
@@ -79,7 +94,7 @@ uygulamayı durdurmak için `Ctrl+C` kullanın. Bu yapı tek kullanıcılı yere
 
 ## Kaynakları yapılandırma
 
-InternetDB için hesap veya anahtar gerekmez. Diğer kaynaklar için:
+Açık tehdit listeleri, GreyNoise, InternetDB, RDAP, DNS ve CIRCL hashlookup için hesap veya anahtar gerekmez. VirusTotal ve AbuseIPDB için:
 
 1. [VirusTotal](https://www.virustotal.com/gui/join-us) veya
    [AbuseIPDB](https://www.abuseipdb.com/account/api) üzerinden kendi ücretsiz hesabınızı açın.
@@ -180,7 +195,10 @@ InternetDB verileri haftalık güncellenir. Servis metadatasından bildirilen ol
 güvenlik açıkları ve açık portlar tek başına zararlı faaliyet kanıtı değildir.
 Sorgulanan göstergeler seçilen kaynaklara gönderilir.
 
-Ücretsiz servislerin kullanım koşulları geçerlidir:
+Ücretsiz kaynakların kullanım koşulları geçerlidir. GreyNoise Community API'nin günlük
+sorgu sınırı düşüktür; uygulama bunu yerel olarak 50/gün ile sınırlar. Liste ve API'lerin
+ticari kullanım koşulları kaynaktan kaynağa değişir; ticari kullanımdan önce her birini
+ayrıca okuyun. Ücretsiz servislerin koşulları:
 [InternetDB](https://internetdb.shodan.io/),
 [VirusTotal Public API](https://docs.virustotal.com/reference/public-vs-premium-api),
 [AbuseIPDB](https://docs.abuseipdb.com/).

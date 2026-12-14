@@ -23,7 +23,7 @@ from services.analysis import analyze
 from services.batch import run_batch, split_indicators
 from storage.database import Database, DEFAULT_PATH, STATES
 from utils.indicators import parse_indicator
-from utils.evidence import evidence_summary, source_facts, source_finding
+from utils.evidence import evidence_summary, source_facts, source_finding, source_tone
 from utils.reports import export_csv, export_json
 from utils.stix import export_stix
 
@@ -89,6 +89,7 @@ def decorate(record):
     for source in record['report']['sources']:
         source['finding'] = source_finding(source)
         source['facts'] = source_facts(source)
+        source['tone'] = source_tone(source)
         # Links target the provider, never the investigated domain itself.
         value = quote(record['indicator'], safe='')
         provider = source['provider']
@@ -109,13 +110,13 @@ def decorate(record):
 
 class AnalysisInput(BaseModel):
     indicator: str = Field(min_length=1, max_length=2048)
-    providers: list[str] = Field(min_length=1, max_length=3)
+    providers: list[str] = Field(min_length=1, max_length=len(PROVIDERS))
     force: bool = False
 
 
 class BatchInput(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
-    providers: list[str] = Field(min_length=1, max_length=3)
+    providers: list[str] = Field(min_length=1, max_length=len(PROVIDERS))
     force: bool = False
 
 
@@ -204,7 +205,8 @@ def create_app(database_path=None):
         for row in rows:
             report = db.get(row['id'])['report']
             summary = evidence_summary(report['sources'])
-            row.update(flagged=summary['risk'], coverage=summary['coverage'], headline=summary['headline'])
+            row.update(flagged=summary['risk'], coverage=summary['coverage'], headline=summary['headline'],
+                       strip=[{'provider': s['provider'], 'tone': source_tone(s)} for s in report['sources']])
         return {'rows': rows, 'total': db.count(**args), 'page_size': 20}
 
     def get_record(record_id):
@@ -256,7 +258,7 @@ def create_app(database_path=None):
             jobs[job_id] = {'state': 'running', 'sources': [], 'created': time.time()}
         def received(source):
             with lock:
-                jobs[job_id]['sources'].append({**source, 'finding': source_finding(source), 'facts': source_facts(source)})
+                jobs[job_id]['sources'].append({**source, 'finding': source_finding(source), 'facts': source_facts(source), 'tone': source_tone(source)})
         def work():
             try:
                 outcome = analyze(body.indicator, providers, keys, db, force=body.force, persist=persist, on_source_result=received)
@@ -277,7 +279,10 @@ def create_app(database_path=None):
     def test_provider(provider: str):
         if provider not in PROVIDERS:
             raise HTTPException(404)
-        return start(AnalysisInput(indicator='1.1.1.1', providers=[provider]), False)
+        samples = {'ip': '1.1.1.1', 'domain': 'example.com',
+                   'hash': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
+        sample = samples[PROVIDERS[provider]['types'][0]]
+        return start(AnalysisInput(indicator=sample, providers=[provider]), False)
 
     cancels = {}
 

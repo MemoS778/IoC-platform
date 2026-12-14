@@ -200,9 +200,9 @@ try {
   await evaluate(
     `(()=>{const e=document.querySelector('#batch-text');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'8.8.8.8\\n10.0.0.1\\n8.8.8.8\\nexample.org');e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
   );
-  // VirusTotal'ın 16 sn aralığı testi yavaşlatmasın.
+  // Yalnızca InternetDB: hızlı çalışır ve alan adını desteklemediği için "Atlandı" durumu sınanır.
   await evaluate(
-    `[...document.querySelectorAll('.batch-panel .provider-chip')].filter(b=>b.textContent.includes('VirusTotal')&&b.getAttribute('aria-pressed')==='true').forEach(b=>b.click())`,
+    `[...document.querySelectorAll('.batch-panel .provider-chip')].filter(b=>!b.textContent.includes('InternetDB')&&b.getAttribute('aria-pressed')==='true').forEach(b=>b.click())`,
   );
   await click('Toplu analizi başlat');
   await waitText('Toplu sorgu tamamlandı.');
@@ -240,7 +240,7 @@ try {
     'hash detection',
   );
   await click('Analiz Et');
-  await waitText('GÖSTERGE RAPORU');
+  await until(() => evaluate("!!document.querySelector('.result-indicator h1')"), 'hash report');
   const hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   assert.equal(await evaluate("document.querySelector('.result-indicator h1').textContent"), hash);
   assert(await evaluate("document.querySelectorAll('[role=tab]')[2].disabled"));
