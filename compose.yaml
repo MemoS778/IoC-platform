@@ -1,0 +1,15 @@
+services:
+  ioc-platform:
+    build: .
+    # Yalnızca bu bilgisayardan erişilir; ağa açmayın (kimlik doğrulama yoktur).
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+    volumes:
+      - ioc-data:/data
+    restart: unless-stopped
+
+volumes:
+  ioc-data:

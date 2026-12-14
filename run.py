@@ -1,6 +1,14 @@
-"""Yeni Intelligence Workspace: python run.py"""
+"""Intelligence Workspace: python run.py
+
+IOC_HOST / IOC_PORT ortam değişkenleriyle dinleme adresi değiştirilebilir.
+Varsayılan yalnızca yerel makinedir (127.0.0.1:8000).
+"""
+import os
+
 import uvicorn
+
 from web.api import create_app
 
 if __name__ == '__main__':
-    uvicorn.run(create_app(), host='127.0.0.1', port=8000, log_level='info')
+    uvicorn.run(create_app(), host=os.environ.get('IOC_HOST', '127.0.0.1'),
+                port=int(os.environ.get('IOC_PORT', '8000')), log_level='info')

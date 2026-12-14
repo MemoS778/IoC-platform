@@ -30,6 +30,20 @@ git clone https://github.com/MemoS778/IoC-platform.git
 cd IoC-platform
 ```
 
+### Docker ile (en kolay yol)
+
+Python veya Node.js kurmadan, yalnızca Docker ile:
+
+```bash
+docker compose up --build
+```
+
+Tarayıcıdan **http://127.0.0.1:8000** adresini açın. Arşiv `ioc-data` adlı Docker
+volume'unda saklanır. API anahtarları için komutu çalıştırmadan önce
+`VIRUSTOTAL_API_KEY` / `ABUSEIPDB_API_KEY` ortam değişkenlerini tanımlayın.
+Port yalnızca `127.0.0.1` üzerinde açılır; uygulamada kimlik doğrulama olmadığı için
+ağa açmayın.
+
 ### Windows — PowerShell
 
 ```powershell

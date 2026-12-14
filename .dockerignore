@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+**/__pycache__
+data
+output
+docs
+tests
+frontend/node_modules
+frontend/dist
+frontend/test-results
+secrets.toml
+.streamlit
+*.md

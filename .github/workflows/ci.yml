@@ -33,3 +33,9 @@ jobs:
       - run: npm --prefix frontend run lint:format
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ioc-platform:ci .
