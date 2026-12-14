@@ -1,107 +1,201 @@
-# CTI • IoC Analiz Platformu
+# IoC Platform
 
-Açık kaynak istihbarat servisleriyle IP, domain ve dosya hash'lerini incelemek
-için geliştirilen, yerel bilgisayarda çalışan bitirme projesi.
+**Intelligence Workspace — React + TypeScript arayüzü ve Python analiz servisi.**
 
-## İlk sürümde neler var?
+IP, domain ve dosya hash'lerini sorgulayın; kaynak bulgularını karşılaştırın,
+inceleme notları ekleyin ve analizlerinizi arşivleyin. Veriler SQLite ile
+kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 
-- Türkçe, koyu temalı Streamlit arayüzü.
-- API anahtarı olmadan **Shodan InternetDB üzerinden gerçek IP sorgusu**.
-- IPv4/IPv6, domain ve MD5/SHA1/SHA256 doğrulama.
-- İnternet gerektirmeyen, açıkça etiketlenmiş IP/domain/hash demo senaryoları.
-- Bir saatlik canlı sorgu önbelleği ve JSON raporu indirme.
-- Bağlantı, kota, hatalı girdi ve kayıt bulunamaması için açıklayıcı mesajlar.
+## Özellikler
 
-**Henüz mevcut değil:** Canlı domain/hash analizi, VirusTotal/AbuseIPDB,
-risk skorlama, kalıcı geçmiş ve Snort/Suricata çıktıları. Bunlar sonraki aşamalardır.
+- **InternetDB:** Anahtar gerektirmeyen IP ağ görünürlüğü; port, host, CPE ve olası CVE kayıtları.
+- **VirusTotal:** Kendi API anahtarınızla IP, domain ve MD5/SHA1/SHA256 raporları.
+- **AbuseIPDB:** Kendi API anahtarınızla IP kötüye kullanım verileri.
+- Kaynak bazlı sonuç, hata, zaman ve önbellek bilgisi.
+- Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
+- Analist notları, etiketler ve inceleme durumu.
+- JSON raporu ve CSV özeti.
+- Kaynak bazlı yerel istek sınırlaması ve kalıcı önbellek.
+- `example[.]com` gibi göstergelerin normalizasyonu; Unicode domainlerde IDNA 2008 / geçişsiz UTS #46 ile kimliğin korunması.
 
-## Gereksinimler
+Birleşik risk skoru hesaplanmaz; kaynakların tespit ve itibar verileri ayrı
+gösterilir. Toplu sorgulama ve IDS kuralı üretimi bu sürüme dahil değildir.
 
-- Python 3.11 veya üzeri (başlangıç için Python 3.12 önerilir).
-- Git veya GitHub'dan indirilen ZIP dosyası.
-- İlk bağımlılık kurulumu ve canlı sorgular için internet.
+## Kurulum
 
-GitHub'da **Code → Download ZIP** ile indirip arşivi çıkarabilirsiniz.
-Aşağıdaki komutları projenin `README.md` dosyasının bulunduğu klasörde çalıştırın.
+Python 3.11 veya üzeri ve Node.js 22.16+ gerekir. GitHub'dan ZIP indirip çıkarın veya depoyu klonlayın:
 
-### Windows (PowerShell)
+```bash
+git clone https://github.com/MemoS778/IoC-platform.git
+cd IoC-platform
+```
 
-Python kurulumunda **Add Python to PATH** seçeneğini işaretleyin.
-Sanal ortamı etkinleştirmek gerekmeden şu komutları çalıştırın:
+### Windows — PowerShell
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run main.py --server.address 127.0.0.1
+.\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.\.venv\Scripts\python.exe run.py
 ```
 
 ### Linux
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m streamlit run main.py --server.address 127.0.0.1
+.venv/bin/python -m pip install -r requirements-web.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python run.py
 ```
 
-Debian/Ubuntu'da sanal ortam oluşturma hatası alırsanız `python3-venv`
-paketini kurmanız gerekebilir: `sudo apt install python3-venv`.
+Debian/Ubuntu'da `venv` bulunamıyorsa `sudo apt install python3-venv` komutunu kullanın.
 
-Tarayıcıda **http://127.0.0.1:8501** adresini açın.
-Uygulamayı durdurmak için terminalde `Ctrl+C` kullanın.
+Tarayıcıdan **http://127.0.0.1:8000** adresini açın.
 
-## Deneme / sunum akışı
+**Yeni tasarım `run.py` ile açılır.** `streamlit run main.py` eski Streamlit ekranını
+8501 portunda açar; iki arayüz aynı yerel arşivi kullanır. React kaynaklarını
+değiştirdikten sonra `npm --prefix frontend run build` komutunu yeniden çalıştırın.
+Sonraki açılışlarda yalnızca `.venv/bin/python run.py` yeterlidir.
+ Terminal açık kalmalıdır;
+uygulamayı durdurmak için `Ctrl+C` kullanın. Bu yapı tek kullanıcılı yerel kullanım içindir.
 
-1. **Demo / örnek veri** modunda IP, domain ve hash örneklerini açın.
-2. **Anahtarsız canlı IP sorgusu** modunda `1.1.1.1` gibi genel bir IP sorgulayın.
-   Kaynaktaki kayıtlar zamanla değişebilir; bir sonuç bulunması garanti değildir.
-3. Portları, host adlarını ve varsa servis/açık bilgilerini inceleyin.
-4. **JSON raporunu indir** düğmesiyle raporu kaydedin.
-5. `127.0.0.1` veya hatalı bir değer girerek doğrulama mesajını gösterin.
+## Kaynakları yapılandırma
 
-Demo verileri sentetiktir; gerçek servislerden alınmamıştır. Demo IP'si
-`203.0.113.10` dokümantasyon için ayrılmıştır ve canlı sorgulanmaz.
+InternetDB için hesap veya anahtar gerekmez. Diğer kaynaklar için:
 
-## Verinin anlamı
+1. [VirusTotal](https://www.virustotal.com/gui/join-us) veya
+   [AbuseIPDB](https://www.abuseipdb.com/account/api) üzerinden kendi ücretsiz hesabınızı açın.
+2. Uygulamanın **Kaynaklar** ekranına gidin.
+3. Aşağıdaki ortam değişkenlerini veya `secrets.toml` dosyasını sunucuda tanımlayın.
+   Ortam değişkeni değiştirdiyseniz sunucuyu yeniden başlatın; Kaynaklar ekranında **Yenile** düğmesine basın.
+4. **Kaynağı test et** ile `1.1.1.1` için sorgu çalıştırabilirsiniz. Test analiz geçmişine
+   kaydedilmez; önbellek yoksa API kotasını kullanır.
 
-InternetDB hedefi aktif olarak taramaz; haftalık güncellenen mevcut kayıtları
-gösterir. Açık port veya metadata üzerinden bildirilen olası CVE, kötü amaçlı
-faaliyet kanıtı değildir. Kayıt bulunmaması da güvenli olduğu anlamına gelmez.
-Bu sürüm bu verilerden tehdit skoru üretmez.
+React arayüzü anahtarları almaz veya tarayıcıda saklamaz. Sunucu için ortam değişkenleri:
 
-Canlı sorguda girdiğiniz IP Shodan'a gönderilir. InternetDB ticari olmayan
-kullanım için ücretsizdir ve anahtar gerektirmez:
-[servis açıklaması](https://internetdb.shodan.io/).
+```bash
+export VIRUSTOTAL_API_KEY="kendi-anahtariniz"
+export ABUSEIPDB_API_KEY="kendi-anahtariniz"
+```
 
-Tekrarlanan sorgular bir saat boyunca önbellekten gösterilebilir. Rapor zamanı,
-verinin uygulama tarafından ilk alınma zamanıdır; kaynağın tarama zamanı değildir.
-Sonuçlar bu sürümde kalıcı geçmişe yazılmaz.
+PowerShell karşılığı:
 
-## Kontroller
+```powershell
+$env:VIRUSTOTAL_API_KEY="kendi-anahtariniz"
+$env:ABUSEIPDB_API_KEY="kendi-anahtariniz"
+```
 
-Linux:
+Bu komutlar o terminalde başlatılan uygulama için geçerlidir. Alternatif olarak
+`.streamlit/secrets.toml` dosyası kullanabilirsiniz:
+
+```toml
+VIRUSTOTAL_API_KEY = "kendi-anahtariniz"
+ABUSEIPDB_API_KEY = "kendi-anahtariniz"
+```
+
+Bu dosya Git tarafından yok sayılır. Anahtarları kaynak koduna veya paylaşılan
+raporlara koymayın. `.env` dosyası otomatik okunmaz.
+
+## Kullanım
+
+1. **Gösterge Analizi** ekranında IP, domain veya MD5/SHA1/SHA256 girin.
+2. Kaynakları seçin ve **Analiz Et** düğmesine basın. Örnekler sadece alanı doldurur.
+3. Sorgu sırasında tamamlanan kaynaklar görünür; nihai hüküm gösterilmez.
+4. **Genel Bakış** ve **Kaynak Bulguları** sekmelerinde bulguyu, kapsamı ve zamanları karşılaştırın.
+5. **İlişkiler**, yalnızca kaynakların bildirdiği host/domain bağlantıları varsa açılır.
+   Düğümleri sürükleyin, yakınlaştırın veya klavyeyle seçerek kanıt panelini inceleyin.
+6. Analist notunu, etiketleri ve inceleme durumunu kaydedin. Tamamlandı, güvenli hükmü değildir.
+7. **JSON indir** ile raporu, **Ham Veri** sekmesinden CSV özetini indirin.
+8. **Analiz Geçmişi** tablosunda arama, tür, UTC tarih aralığı, sonuç ve inceleme durumuyla
+   filtreleyin. Sayfalar 20 kayıt gösterir; sıralama tüm eşleşmelere uygulanır.
+   Satıra tıklamak hızlı incelemeyi, **Tam raporu aç** ayrıntıları açar.
+
+`Ctrl+K` / `⌘K` hızlı erişimi açar. Ayarlar sayfasında tema ve tablo yoğunluğu
+seçilebilir. Mobilde sol menü çekmeceye dönüşür; geniş tablolar kendi içinde kaydırılır.
+İşletim sisteminin azaltılmış hareket tercihi uygulanır.
+
+Hash sorgusu mevcut raporu getirir; dosya yüklemez veya yeni tarama başlatmaz.
+URL sorgusu desteklenmez ve domaine dönüştürülmeden reddedilir. Göstergeler
+ziyaret edilebilir bağlantılar olarak gösterilmez; rapor bağlantıları sağlayıcıya gider.
+
+## Mimari ve veri doğruluğu
+
+- `frontend/src`: React + TypeScript; tekrar kullanılan bileşenler ve ortak CSS tasarım değişkenleri.
+- `web/api.py`: FastAPI; doğrulama, kaynak yapılandırma durumu, arka plan sorguları,
+  gerçek kaynak ilerlemesi, geçmiş, inceleme notları ve rapor dışa aktarımı.
+- `services/analysis.py`, `modules/providers.py`, `storage/database.py`: mevcut doğrulama,
+  sağlayıcı çağrıları, kota, önbellek ve SQLite modeli korunur. Şema değişikliği yoktur.
+- Yeni bağımlılıklar `requirements-web.txt` ve `frontend/package-lock.json` içinde tanımlıdır.
+- API ve derlenmiş arayüz aynı yerel sunucudan sunulur. Anahtarlar sunucuda kalır.
+- Genel Bakış sayıları tüm yerel arşive dayanır; kaynak bulgusu sayısı platformun
+  risk sınıflaması değildir. Yapılandırılmış kaynak sayısı bağlantı sağlığı değildir.
+- Eksik alan, sıfır tespit, kayıt yok, zaman aşımı ve eksik anahtar ayrı gösterilir.
+  Birleşik risk/güven puanı üretilmez. Sorgu zamanı ve kaynak veri zamanı ayrılır.
+- Tek kaynağı yeniden denemek yeni analiz kaydı açar; önceki raporu değiştirmez.
+- İlişkiler sağlayıcıların açık host/domain alanlarından üretilir; ortak sahiplik
+  veya zararlı faaliyet sonucu çıkarılmaz.
+- `main.py` eski Streamlit arayüzüdür; ihtiyaç halinde kullanılabilir.
+
+Geliştirme için bir terminalde `python run.py`, diğerinde `npm --prefix frontend run dev`
+çalıştırın. Vite, `/api` isteklerini 8000 portundaki Python servisine yönlendirir.
+
+## Veri ve kota davranışı
+
+- Analizler, notlar, kaynak önbelleği ve yerel sayaçlar `data/workspace.db` içinde saklanır.
+- Farklı konum için `IOC_DATABASE_PATH` ortam değişkenini kullanın.
+- Yedekleme için uygulamayı durdurup veritabanı dosyasını kopyalayın.
+- Başarılı sorgu önbelleği bir saat, bulunamayan kayıt önbelleği beş dakikadır.
+- **Önbelleği atla** yeni istek gönderir; kota kontrolünü devre dışı bırakmaz.
+- Kaynak testleri normal analiz sayısını ve açık inceleme sayısını artırmaz.
+- Kaynağın `Retry-After` başlığı saniye veya HTTP tarihi olarak uygulanır.
+- Unicode girdi ve sorgulanan ASCII gösterge farklıysa ikisi de ayrıntıda gösterilir.
+  Önceden kaydedilmiş analizler yeniden normalleştirilmez; eski kayıtları değerlendirirken
+  özgün girdiyi kontrol edin. Yeni doğrulama öncesindeki önbellek sonuçları kullanılmaz.
+- VirusTotal için 16 saniye aralık ve günlük 500; AbuseIPDB için günlük 1.000 yerel istek sınırı uygulanır.
+- InternetDB için uygulama düzeyinde saniyede bir/günde 1.000 istek sınırı vardır; bu servis kotası iddiası değildir.
+- Günlük sayaç UTC'ye göre tutulur; hesabın başka uygulamalardaki kullanımını ölçmez.
+- Silinen analizle birlikte notlar kaldırılır; kaynak önbelleği süresi dolana kadar kalabilir.
+
+InternetDB verileri haftalık güncellenir. Servis metadatasından bildirilen olası
+güvenlik açıkları ve açık portlar tek başına zararlı faaliyet kanıtı değildir.
+Sorgulanan göstergeler seçilen kaynaklara gönderilir.
+
+Ücretsiz servislerin kullanım koşulları geçerlidir:
+[InternetDB](https://internetdb.shodan.io/),
+[VirusTotal Public API](https://docs.virustotal.com/reference/public-vs-premium-api),
+[AbuseIPDB](https://docs.abuseipdb.com/).
+VirusTotal Public API ve InternetDB'nin ücretsiz kullanımı ticari kullanım için uygun değildir.
+
+## Sorun giderme
+
+| Durum | Çözüm |
+|---|---|
+| Anahtar gerekli | Sunucunun ortam değişkenini veya secrets.toml dosyasını tanımlayın; Kaynaklar ekranını yenileyin. |
+| Erişim reddedildi | Anahtarın doğruluğunu ve hesabın API erişimini kontrol edin. |
+| Kota / bekleme | Belirtilen süreyi bekleyin veya önbellek kullanımını açık bırakın. |
+| Kayıt yok | Kaynak göstergeyi tanımıyor olabilir; başka kaynak sonucuna bakın. |
+| Zaman aşımı / bağlantı hatası | İnternet bağlantısını kontrol edip yeniden deneyin. |
+| Veritabanı açılamadı | `data/` klasörünün yazılabilir olduğunu kontrol edin. |
+
+## Testler
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
-Windows:
+Windows'ta `.venv/bin/python` yerine `.\.venv\Scripts\python.exe` kullanın.
+Testler ayrı geçici veritabanları ve taklit API yanıtları kullanır; gerçek anahtar gerekmez.
 
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Tarayıcı kabul testleri ayrı geçici veritabanı ve açıkça DEMO olarak işaretlenen
+yanıtlar kullanır; gerçek API kotası tüketmez. 8000 portu boş olmalıdır.
+
+```bash
+IOC_TEST_BROWSER=/tam/yol/chromium npm --prefix frontend run test:browser
 ```
 
-API testleri sahte yanıtlar kullanır; internet veya API anahtarı gerekmez.
-
-## Dosya yapısı
-
-```text
-main.py                 Streamlit arayüzü
-modules/internetdb.py   Gerçek IP sorgusu ve kaynak hataları
-modules/demo.py         Sentetik sunum senaryoları
-utils/indicators.py     Gösterge doğrulama ve normalizasyon
-tests/                 Doğrulama, API ve arayüz akış testleri
-.streamlit/config.toml  Tema ve Streamlit ayarları
-```
-
-Gelecek entegrasyonlarda kullanıcılar kendi ücretsiz API anahtarlarını
-tanımlayacak. Anahtarlar GitHub'a veya indirilen raporlara eklenmemeli.
+Test Node.js 22+ ve yerel bir Chromium tabanlı tarayıcı kullanır; ek tarayıcı
+paketi indirmez. `IOC_TEST_BROWSER` belirtilmezse `chromium` komutu kullanılır. Test ekran görüntüleri `frontend/test-results/` içindedir.
