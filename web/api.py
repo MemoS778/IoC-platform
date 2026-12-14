@@ -1,0 +1,269 @@
+"""React istemcisi için aynı-origin yerel API; sağlayıcı anahtarları sunucuda kalır."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timezone, timedelta
+from pathlib import Path
+from threading import Lock
+from urllib.parse import quote
+import json
+import os
+import sqlite3
+import time
+import tomllib
+import uuid
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from modules.providers import PROVIDERS, STATUS_LABELS
+from services.analysis import analyze
+from storage.database import Database, DEFAULT_PATH, STATES
+from utils.indicators import parse_indicator
+from utils.evidence import evidence_summary, source_finding
+from utils.reports import export_csv, export_json
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def server_keys():
+    secrets = {}
+    path = ROOT / '.streamlit' / 'secrets.toml'
+    if path.exists():
+        with path.open('rb') as stream:
+            secrets = tomllib.load(stream)
+    return {name: str(os.environ.get(config['key']) or secrets.get(config['key'], '')).strip()
+            for name, config in PROVIDERS.items() if config['key']}
+
+
+def relationships(record):
+    """Yalnızca sağlayıcının açıkça ilişkilendirdiği host/domain alanları."""
+    indicator = record['report']['indicator']
+    nodes = [{'id': 'root', 'value': indicator['value'], 'kind': indicator['type']}]
+    edges = []
+    by_value = {indicator['value']: 'root'}
+    for source in record['report']['sources']:
+        if source['status'] != 'ok':
+            continue
+        data = source['data']
+        if source['provider'] == 'internetdb':
+            values = data.get('hostnames') or []
+        elif source['provider'] == 'abuseipdb' and data.get('domain'):
+            values = [data['domain']]
+        else:
+            values = []
+        seen = set()
+        for value in values:
+            try:
+                parsed = parse_indicator(value)
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if parsed.kind != 'domain' or parsed.value == indicator['value'] or parsed.value in seen:
+                continue
+            seen.add(parsed.value)
+            if parsed.value not in by_value:
+                node_id = 'n' + str(len(nodes))
+                by_value[parsed.value] = node_id
+                nodes.append({'id': node_id, 'value': parsed.value, 'kind': 'domain'})
+            edges.append({'source': 'root', 'target': by_value[parsed.value], 'provider': source['provider'],
+                          'label': 'Bildirilen host adı' if source['provider'] == 'internetdb' else 'Bildirilen domain',
+                          'retrieved_at': source['retrieved_at']})
+    return {'nodes': nodes, 'edges': edges}
+
+
+def decorate(record):
+    record['summary'] = evidence_summary(record['report']['sources'])
+    record['relationships'] = relationships(record)
+    for source in record['report']['sources']:
+        source['finding'] = source_finding(source)
+        # Links target the provider, never the investigated domain itself.
+        value = quote(record['indicator'], safe='')
+        provider = source['provider']
+        if provider == 'virustotal':
+            resource = {'ip': 'ip-address', 'domain': 'domain', 'hash': 'file'}[record['kind']]
+            source['report_url'] = f'https://www.virustotal.com/gui/{resource}/{value}'
+        elif provider == 'abuseipdb':
+            source['report_url'] = f'https://www.abuseipdb.com/check/{value}'
+        elif provider == 'internetdb':
+            source['report_url'] = f'https://internetdb.shodan.io/{value}'
+    return record
+
+
+class AnalysisInput(BaseModel):
+    indicator: str = Field(min_length=1, max_length=2048)
+    providers: list[str] = Field(min_length=1, max_length=3)
+    force: bool = False
+
+
+class ReviewInput(BaseModel):
+    state: str
+    notes: str = Field(max_length=10000)
+    tags: str = Field(max_length=300)
+
+
+def create_app(database_path=None):
+    executor = ThreadPoolExecutor(max_workers=3, thread_name_prefix='ioc')
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        executor.shutdown(wait=True, cancel_futures=True)
+    app = FastAPI(title='IoC Intelligence Workspace', docs_url=None, redoc_url=None, lifespan=lifespan)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])
+    db = Database(database_path or os.environ.get('IOC_DATABASE_PATH', DEFAULT_PATH))
+    jobs, lock = {}, Lock()
+    app.state.database = db
+    app.state.jobs = jobs
+
+    @app.middleware('http')
+    async def local_boundary(request: Request, call_next):
+        if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
+            origin = request.headers.get('origin')
+            allowed = {f'http://{host}:{port}' for host in ('localhost', '127.0.0.1') for port in (8000, 5173)}
+            if request.headers.get('x-ioc-request') != '1' or (origin and origin not in allowed):
+                return JSONResponse({'detail': 'Yalnızca yerel uygulama istekleri kabul edilir.'}, status_code=403)
+        response = await call_next(request)
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['X-Frame-Options'] = 'DENY'
+        if request.url.path.startswith('/api'):
+            response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @app.exception_handler(sqlite3.Error)
+    async def database_error(request, exc):
+        return JSONResponse({'detail': 'Yerel veritabanına erişilemedi. Yeniden deneyin.'}, status_code=503)
+
+    @app.get('/api/config')
+    def config():
+        keys = server_keys()
+        return {'providers': [{'id': name, 'name': config['name'], 'types': config['types'],
+                                'configured': not config['key'] or bool(keys.get(name)),
+                                'requires_key': bool(config['key']), 'env': config['key']}
+                               for name, config in PROVIDERS.items()], 'states': STATES, 'statuses': STATUS_LABELS,
+                'types': ['ip', 'domain', 'hash']}
+
+    @app.get('/api/validate')
+    def validate(value: str):
+        try:
+            item = parse_indicator(value)
+            if item.kind == 'ip' and not item.is_public_ip:
+                raise ValueError('Canlı analiz için genel kullanıma açık bir IP adresi girin.')
+            return {'valid': True, 'value': item.value, 'kind': item.kind, 'algorithm': item.algorithm}
+        except ValueError as exc:
+            return {'valid': False, 'message': str(exc)}
+
+    @app.get('/api/overview')
+    def overview():
+        total, flagged, recent = 0, 0, 0
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        with db.connect() as connection:
+            for row in connection.execute('SELECT report, created_at FROM analyses'):
+                report = json.loads(row['report'])
+                total += 1
+                flagged += bool(evidence_summary(report['sources'])['risk'])
+                stamp = datetime.fromisoformat(row['created_at'])
+                if stamp.tzinfo is None:
+                    stamp = stamp.replace(tzinfo=timezone.utc)
+                recent += stamp >= cutoff
+        return {'total': total, 'flagged': flagged, 'last24': recent,
+                'flagged_note': 'VirusTotal zararlı/şüpheli tespiti veya AbuseIPDB raporu içeren analizler. Platform risk sınıflaması değildir.'}
+
+    @app.get('/api/history')
+    def history(query: str = '', kind: str = 'Tümü', state: str = 'Tümü', result_status: str = 'Tümü',
+                date_from: date | None = None, date_to: date | None = None, sort: str = 'newest', page: int = 1):
+        if page < 1 or sort not in ('newest', 'oldest', 'indicator') or (date_from and date_to and date_from > date_to):
+            raise HTTPException(422, 'Filtreleri ve tarih aralığını kontrol edin.')
+        args = dict(query=query, kind=kind, state=state, result_status=result_status, date_from=date_from, date_to=date_to)
+        rows = db.list(**args, limit=20, offset=(page - 1) * 20, sort=sort)
+        for row in rows:
+            report = db.get(row['id'])['report']
+            summary = evidence_summary(report['sources'])
+            row.update(flagged=summary['risk'], coverage=summary['coverage'], headline=summary['headline'])
+        return {'rows': rows, 'total': db.count(**args), 'page_size': 20}
+
+    def get_record(record_id):
+        record = db.get(record_id)
+        if not record:
+            raise HTTPException(404, 'Analiz bulunamadı.')
+        return record
+
+    @app.get('/api/analyses/{record_id}')
+    def detail(record_id: str):
+        return decorate(get_record(record_id))
+
+    @app.put('/api/analyses/{record_id}/review')
+    def review(record_id: str, body: ReviewInput):
+        get_record(record_id)
+        if body.state not in STATES:
+            raise HTTPException(422, 'Geçersiz inceleme durumu.')
+        db.update(record_id, body.state, body.notes, body.tags)
+        return decorate(get_record(record_id))
+
+    @app.get('/api/analyses/{record_id}/export/{format}')
+    def export(record_id: str, format: str):
+        record = get_record(record_id)
+        if format not in ('json', 'csv'):
+            raise HTTPException(404)
+        content = export_json(record) if format == 'json' else export_csv(record)
+        return Response(content, media_type='application/json' if format == 'json' else 'text/csv',
+                        headers={'Content-Disposition': f'attachment; filename="ioc-{record_id[:8]}.{format}"'})
+
+    def start(body, persist):
+        validation = validate(body.indicator)
+        if not validation['valid']:
+            raise HTTPException(422, validation['message'])
+        providers = list(dict.fromkeys(body.providers))
+        if any(p not in PROVIDERS for p in providers):
+            raise HTTPException(422, 'Bilinmeyen kaynak.')
+        if not any(validation['kind'] in PROVIDERS[p]['types'] for p in providers):
+            raise HTTPException(422, 'Bu gösterge türünü destekleyen kaynak seçin.')
+        keys = server_keys()
+        job_id = uuid.uuid4().hex
+        with lock:
+            for old in [key for key, job in jobs.items() if job['state'] != 'running' and time.time() - job['created'] > 1800]:
+                jobs.pop(old)
+            if sum(job['state'] == 'running' for job in jobs.values()) >= 3:
+                raise HTTPException(429, 'Üç sorgu sürüyor; tamamlanmasını bekleyin.')
+            jobs[job_id] = {'state': 'running', 'sources': [], 'created': time.time()}
+        def received(source):
+            with lock:
+                jobs[job_id]['sources'].append({**source, 'finding': source_finding(source)})
+        def work():
+            try:
+                outcome = analyze(body.indicator, providers, keys, db, force=body.force, persist=persist, on_source_result=received)
+                payload = {'record': decorate(db.get(outcome))} if persist else {'report': outcome}
+                with lock:
+                    jobs[job_id].update(state='done', **payload)
+            except Exception:
+                with lock:
+                    jobs[job_id].update(state='error', error='Sorgu tamamlanamadı. Bağlantıyı ve veri klasörünü kontrol edin.')
+        executor.submit(work)
+        return {'job_id': job_id}
+
+    @app.post('/api/analyses', status_code=202)
+    def submit(body: AnalysisInput):
+        return start(body, True)
+
+    @app.post('/api/providers/{provider}/test', status_code=202)
+    def test_provider(provider: str):
+        if provider not in PROVIDERS:
+            raise HTTPException(404)
+        return start(AnalysisInput(indicator='1.1.1.1', providers=[provider]), False)
+
+    @app.get('/api/jobs/{job_id}')
+    def job(job_id: str):
+        with lock:
+            if job_id not in jobs:
+                raise HTTPException(404, 'Sorgu bulunamadı; geçmişi kontrol edin.')
+            return json.loads(json.dumps(jobs[job_id]))
+
+    dist = ROOT / 'frontend' / 'dist'
+    if dist.exists():
+        app.mount('/', StaticFiles(directory=dist, html=True), name='frontend')
+    else:
+        @app.get('/')
+        def build_required():
+            return JSONResponse({'message': 'Önce npm --prefix frontend run build komutunu çalıştırın.'}, status_code=503)
+    return app
