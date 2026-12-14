@@ -1,0 +1,153 @@
+"""Kaynak çağrıları ve ortak sonuç sözleşmesi. Gizli anahtarlar kaydedilmez."""
+
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import ipaddress
+import math
+import re
+from urllib.parse import quote
+
+import requests
+
+from utils.indicators import parse_indicator
+
+PROVIDERS = {
+    "internetdb": {"name": "InternetDB", "types": ("ip",), "key": None, "interval": 1, "daily": 1000, "ttl": 3600},
+    "virustotal": {"name": "VirusTotal", "types": ("ip", "domain", "hash"), "key": "VIRUSTOTAL_API_KEY", "interval": 16, "daily": 500, "ttl": 3600},
+    "abuseipdb": {"name": "AbuseIPDB", "types": ("ip",), "key": "ABUSEIPDB_API_KEY", "interval": 1, "daily": 1000, "ttl": 3600},
+}
+STATUS_LABELS = {
+    "ok": "Veri alındı", "not_found": "Kayıt yok", "missing_key": "Anahtar gerekli",
+    "unauthorized": "Erişim reddedildi", "rate_limited": "Kota / bekleme",
+    "timeout": "Zaman aşımı", "error": "Kaynak hatası", "invalid_response": "Geçersiz yanıt",
+}
+
+
+def result(provider, status, message="", data=None, source_updated_at=None):
+    return {
+        "provider": provider, "status": status, "message": message,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "source_updated_at": source_updated_at, "cached": False, "data": data or {},
+    }
+
+
+def _timestamp(value):
+    if value is None:
+        return None
+    return datetime.fromtimestamp(value, timezone.utc).isoformat()
+
+
+def retry_after_seconds(value, now=None, fallback=60):
+    """HTTP saniye/tarih biçimlerini sunucunun beklemesini kısaltmadan oku."""
+    value = str(value).strip()
+    try:
+        if re.fullmatch(r"[0-9]+", value):
+            return max(0, int(value))
+        deadline = parsedate_to_datetime(value)
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+        return max(0, math.ceil((deadline - (now or datetime.now(timezone.utc))).total_seconds()))
+    except (ValueError, TypeError, OverflowError):
+        return fallback
+
+
+def validate_vt_identity(obj, indicator):
+    expected_type = {"ip": "ip_address", "domain": "domain", "hash": "file"}[indicator.kind]
+    if obj["type"] != expected_type:
+        raise ValueError("Gösterge türü uyuşmazlığı")
+    identity = obj["id"]
+    if not isinstance(identity, str):
+        raise ValueError("Geçersiz gösterge kimliği")
+    if indicator.kind == "hash":
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", identity):
+            raise ValueError("Geçersiz dosya kimliği")
+        attrs = obj["attributes"]
+        sha256 = attrs.get("sha256", identity)
+        if not isinstance(sha256, str) or sha256.lower() != identity.lower():
+            raise ValueError("SHA256 uyuşmazlığı")
+        actual = identity if indicator.algorithm == "SHA256" else attrs[indicator.algorithm.lower()]
+        if not isinstance(actual, str) or actual.lower() != indicator.value:
+            raise ValueError("Dosya hash uyuşmazlığı")
+    elif parse_indicator(identity) != indicator:
+        raise ValueError("Gösterge kimliği uyuşmazlığı")
+
+
+def fetch(provider, indicator, api_key=""):
+    if provider not in PROVIDERS or indicator.kind not in PROVIDERS[provider]["types"]:
+        raise ValueError("Desteklenmeyen kaynak veya gösterge türü")
+    value = quote(indicator.value, safe="")
+    headers = {"Accept": "application/json", "User-Agent": "IoC-Platform/0.2"}
+    params = None
+    if provider == "internetdb":
+        url = f"https://internetdb.shodan.io/{value}"
+    elif provider == "virustotal":
+        resource = {"ip": "ip_addresses", "domain": "domains", "hash": "files"}[indicator.kind]
+        url = f"https://www.virustotal.com/api/v3/{resource}/{value}"
+        headers["x-apikey"] = api_key
+    elif provider == "abuseipdb":
+        url = "https://api.abuseipdb.com/api/v2/check"
+        headers["Key"] = api_key
+        params = {"ipAddress": indicator.value, "maxAgeInDays": 90}
+    try:
+        response = requests.get(url, headers=headers, params=params, timeout=(5, 20))
+        if response.status_code == 404:
+            return result(provider, "not_found", "Kaynakta kayıt bulunamadı; güvenli olduğu anlamına gelmez.")
+        if response.status_code in (401, 403):
+            return result(provider, "unauthorized", "API anahtarını ve hesabın erişim yetkisini kontrol edin.")
+        if response.status_code == 429:
+            item = result(provider, "rate_limited", "Kaynak istek sınırını bildirdi. Daha sonra yeniden deneyin.")
+            wait = retry_after_seconds(response.headers.get("Retry-After"), fallback=None)
+            item["retry_after"] = wait if wait is not None else 60
+            item["retry_after_known"] = wait is not None
+            return item
+        if response.status_code >= 400:
+            return result(provider, "error", f"Kaynak HTTP {response.status_code} yanıtı verdi.")
+        payload = response.json()
+        if provider == "internetdb":
+            if ipaddress.ip_address(payload["ip"]) != ipaddress.ip_address(indicator.value):
+                raise ValueError("IP uyuşmazlığı")
+            data = {}
+            for field in ("ports", "hostnames", "cpes", "tags", "vulns"):
+                items = payload.get(field)
+                if items is not None:
+                    if not isinstance(items, list):
+                        raise ValueError("Liste bekleniyor")
+                    if field == "ports":
+                        if any(type(x) is not int or not 0 <= x <= 65535 for x in items):
+                            raise ValueError("Geçersiz port")
+                    elif any(not isinstance(x, str) for x in items):
+                        raise ValueError("Geçersiz alan")
+                data[field] = items
+            return result(provider, "ok", data=data)
+        if provider == "virustotal":
+            attrs = payload["data"]["attributes"]
+            if not isinstance(attrs, dict):
+                raise ValueError("Nitelikler bekleniyor")
+            validate_vt_identity(payload["data"], indicator)
+            stats = attrs.get("last_analysis_stats")
+            if stats is not None and (not isinstance(stats, dict) or any(type(x) is not int or x < 0 for x in stats.values())):
+                raise ValueError("Geçersiz tespit sayıları")
+            fields = ("reputation", "country", "asn", "as_owner", "categories", "type_description", "size", "meaningful_name", "sha256", "whois")
+            data = {key: attrs.get(key) for key in fields}
+            data["stats"] = stats
+            return result(provider, "ok", data=data, source_updated_at=_timestamp(attrs.get("last_analysis_date")))
+        data = payload["data"]
+        if ipaddress.ip_address(data["ipAddress"]) != ipaddress.ip_address(indicator.value):
+            raise ValueError("IP uyuşmazlığı")
+        score = data.get("abuseConfidenceScore")
+        if score is not None and (type(score) is not int or not 0 <= score <= 100):
+            raise ValueError("Geçersiz kaynak skoru")
+        for field in ("totalReports", "numDistinctUsers"):
+            number = data.get(field)
+            if number is not None and (type(number) is not int or number < 0):
+                raise ValueError("Geçersiz rapor sayısı")
+        fields = ("abuseConfidenceScore", "totalReports", "numDistinctUsers", "countryCode", "isp", "usageType", "domain", "lastReportedAt", "isTor")
+        return result(provider, "ok", data={key: data.get(key) for key in fields})
+    except requests.Timeout:
+        return result(provider, "timeout", "Kaynak 20 saniyelik okuma süresi içinde yanıt vermedi.")
+    except requests.exceptions.JSONDecodeError:
+        return result(provider, "invalid_response", "Kaynak geçerli bir JSON yanıtı döndürmedi.")
+    except requests.RequestException:
+        return result(provider, "error", "Kaynağa bağlanılamadı. Ağ bağlantınızı kontrol edin.")
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError):
+        return result(provider, "invalid_response", "Kaynak yanıtı beklenen veri sözleşmesine uymuyor.")

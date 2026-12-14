@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import ipaddress
 import re
+import idna
 
 
 @dataclass(frozen=True)
@@ -20,12 +21,16 @@ class Indicator:
 
 
 def parse_indicator(raw: str) -> Indicator:
-    value = raw.strip()
+    value = raw.strip().replace("[.]", ".")
     if not value:
         raise ValueError("Lütfen bir IP adresi, domain veya dosya hash'i girin.")
+    if re.match(r"(?i)^(?:https?|hxxps?)://", value):
+        raise ValueError("URL sorgusu henüz desteklenmiyor. IP, domain veya dosya hash’i girin.")
     if len(value) > 254:
         raise ValueError("Gösterge çok uzun. Tek bir IP, domain veya hash girin.")
     try:
+        if "%" in value:
+            raise ValueError("Zone ID desteklenmiyor")
         return Indicator(str(ipaddress.ip_address(value)), "ip")
     except ValueError:
         pass
@@ -39,7 +44,7 @@ def parse_indicator(raw: str) -> Indicator:
         raise ValueError("IP adresi geçersiz. IPv4 veya IPv6 formatını kontrol edin.")
 
     try:
-        domain = value.rstrip(".").encode("idna").decode("ascii").lower()
+        domain = idna.encode(value.removesuffix("."), uts46=True, transitional=False).decode("ascii").lower()
     except UnicodeError as exc:
         raise ValueError("Domain adı geçersiz.") from exc
     labels = domain.split(".")
