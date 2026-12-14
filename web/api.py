@@ -24,6 +24,7 @@ from storage.database import Database, DEFAULT_PATH, STATES
 from utils.indicators import parse_indicator
 from utils.evidence import evidence_summary, source_finding
 from utils.reports import export_csv, export_json
+from utils.stix import export_stix
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -205,11 +206,14 @@ def create_app(database_path=None):
     @app.get('/api/analyses/{record_id}/export/{format}')
     def export(record_id: str, format: str):
         record = get_record(record_id)
-        if format not in ('json', 'csv'):
+        exporters = {'json': (export_json, 'application/json', 'json'),
+                     'csv': (export_csv, 'text/csv', 'csv'),
+                     'stix': (export_stix, 'application/stix+json;version=2.1', 'stix.json')}
+        if format not in exporters:
             raise HTTPException(404)
-        content = export_json(record) if format == 'json' else export_csv(record)
-        return Response(content, media_type='application/json' if format == 'json' else 'text/csv',
-                        headers={'Content-Disposition': f'attachment; filename="ioc-{record_id[:8]}.{format}"'})
+        exporter, media_type, extension = exporters[format]
+        return Response(exporter(record), media_type=media_type,
+                        headers={'Content-Disposition': f'attachment; filename="ioc-{record_id[:8]}.{extension}"'})
 
     def start(body, persist):
         validation = validate(body.indicator)

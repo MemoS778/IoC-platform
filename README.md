@@ -14,7 +14,7 @@ kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 - Kaynak bazlı sonuç, hata, zaman ve önbellek bilgisi.
 - Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
 - Analist notları, etiketler ve inceleme durumu.
-- JSON raporu ve CSV özeti.
+- JSON raporu, CSV özeti ve **STIX 2.1** paketi (MISP, OpenCTI gibi platformlara aktarım için).
 - Kaynak bazlı yerel istek sınırlaması ve kalıcı önbellek.
 - `example[.]com` gibi göstergelerin normalizasyonu; Unicode domainlerde IDNA 2008 / geçişsiz UTS #46 ile kimliğin korunması.
 
@@ -121,7 +121,9 @@ raporlara koymayın. `.env` dosyası otomatik okunmaz.
 5. **İlişkiler**, yalnızca kaynakların bildirdiği host/domain bağlantıları varsa açılır.
    Düğümleri sürükleyin, yakınlaştırın veya klavyeyle seçerek kanıt panelini inceleyin.
 6. Analist notunu, etiketleri ve inceleme durumunu kaydedin. Tamamlandı, güvenli hükmü değildir.
-7. **JSON indir** ile raporu, **Ham Veri** sekmesinden CSV özetini indirin.
+7. **JSON indir** ile raporu, **STIX 2.1** ile standart paketi, **Ham Veri** sekmesinden CSV özetini indirin.
+   STIX paketinde hüküm alanları (`indicator_types`, `confidence`) üretilmez; kaynak bulguları ve
+   analist notu ayrı bir `note` nesnesinde yer alır.
 8. **Analiz Geçmişi** tablosunda arama, tür, UTC tarih aralığı, sonuç ve inceleme durumuyla
    filtreleyin. Sayfalar 20 kayıt gösterir; sıralama tüm eşleşmelere uygulanır.
    Satıra tıklamak hızlı incelemeyi, **Tam raporu aç** ayrıntıları açar.

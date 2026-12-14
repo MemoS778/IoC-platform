@@ -52,10 +52,15 @@ class WebAPITests(unittest.TestCase):
         changed = self.client.put(url + '/review', json={'state': 'İnceleniyor', 'tags': 'olay-01', 'notes': 'Doğrulanmalı'}, headers=self.headers)
         self.assertEqual(changed.json()['notes'], 'Doğrulanmalı')
         self.assertEqual(self.client.get('/api/history', params={'query': 'olay-01'}).json()['total'], 1)
-        for format in ['json', 'csv']:
+        for format in ['json', 'csv', 'stix']:
             exported = self.client.get(url + '/export/' + format)
             self.assertEqual(exported.status_code, 200)
             self.assertNotIn('secret-test-token', exported.text)
+        stix = self.client.get(url + '/export/stix')
+        self.assertTrue(stix.headers['content-type'].startswith('application/stix+json'))
+        self.assertIn('ioc-', stix.headers['content-disposition'])
+        self.assertIn("[ipv4-addr:value = '1.1.1.1']", stix.json()['objects'][2]['pattern'])
+        self.assertEqual(self.client.get(url + '/export/xml').status_code, 404)
         cached = self.query('1.1.1.1', ['internetdb'])
         self.assertTrue(cached['report']['sources'][0]['cached'])
         self.assertEqual(fetch.call_count, 2)

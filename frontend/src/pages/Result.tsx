@@ -104,6 +104,9 @@ export function Result({
           <button onClick={() => onRun()}>
             <RefreshCw size={16} /> Yeniden analiz
           </button>
+          <button onClick={() => download('stix')} title="STIX 2.1 paketi (MISP, OpenCTI vb.)">
+            <Download size={16} /> STIX 2.1
+          </button>
           <button className="primary" onClick={() => download('json')}>
             <Download size={16} /> JSON indir
           </button>

@@ -341,10 +341,10 @@ export default function App() {
       const url = URL.createObjectURL(await res.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = `ioc-${current.id.slice(0, 8)}.${format}`;
+      link.download = `ioc-${current.id.slice(0, 8)}.${format === 'stix' ? 'stix.json' : format}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      notify(format.toUpperCase() + ' raporu indirildi.');
+      notify((format === 'stix' ? 'STIX 2.1' : format.toUpperCase()) + ' raporu indirildi.');
     } catch (e) {
       fail(e);
     }
