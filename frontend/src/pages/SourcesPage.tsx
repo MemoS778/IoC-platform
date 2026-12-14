@@ -68,7 +68,7 @@ export function SourcesPage({
                 <small>Sunucu ortam değişkeni</small>
                 <code>{p.env}</code>
                 <p>
-                  Anahtarı sunucunun ortamında veya .streamlit/secrets.toml dosyasında tanımlayın.
+                  Anahtarı sunucunun ortamında veya proje kökündeki secrets.toml dosyasında tanımlayın.
                   Anahtar tarayıcıya gönderilmez.
                 </p>
               </div>

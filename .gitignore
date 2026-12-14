@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .env
 .streamlit/secrets.toml
+secrets.toml
 data/
 
 frontend/node_modules/

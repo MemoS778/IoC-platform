@@ -1,1 +1,0 @@
-"""Analist çalışma alanı ekranları."""

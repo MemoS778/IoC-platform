@@ -9,7 +9,6 @@ from unittest.mock import Mock, patch
 from modules.providers import fetch, result, retry_after_seconds
 from services.analysis import analyze
 from storage.database import Database
-from ui.components import date_label
 from utils.indicators import parse_indicator
 
 
@@ -68,11 +67,6 @@ class TimeTests(unittest.TestCase):
                                 ("invalid", 60), ("-10", 60), (None, 60)):
             with self.subTest(value=value):
                 self.assertEqual(retry_after_seconds(value, now), expected)
-
-    def test_date_labels_convert_offsets_and_mark_naive_times(self):
-        self.assertEqual(date_label("2026-10-25T12:00:00+03:00"), "25.10.2026 09:00 UTC")
-        self.assertEqual(date_label("2026-10-25T09:00:00Z"), "25.10.2026 09:00 UTC")
-        self.assertIn("saat dilimi belirtilmedi", date_label("2026-10-25T12:00:00"))
 
 
 class StorageRegressionTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 Yeni arayüz `frontend/` içinde React + TypeScript ile uygulanmıştır. `run.py`,
 FastAPI üzerinden arayüzü ve mevcut Python servislerini 127.0.0.1:8000 adresinde
-sunar. `main.py` Streamlit yedek arayüzüdür; yeni tasarımı göstermez.
+sunar. Önceki Streamlit arayüzü kaldırılmıştır (Git geçmişinde durur).
 
 ## Uygulananlar
 

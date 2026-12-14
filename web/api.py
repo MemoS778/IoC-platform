@@ -30,10 +30,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def server_keys():
     secrets = {}
-    path = ROOT / '.streamlit' / 'secrets.toml'
-    if path.exists():
-        with path.open('rb') as stream:
-            secrets = tomllib.load(stream)
+    # Kök dizindeki secrets.toml önceliklidir; .streamlit/secrets.toml eski kurulumlar için okunur.
+    for path in (ROOT / '.streamlit' / 'secrets.toml', ROOT / 'secrets.toml'):
+        if path.exists():
+            with path.open('rb') as stream:
+                secrets.update(tomllib.load(stream))
     return {name: str(os.environ.get(config['key']) or secrets.get(config['key'], '')).strip()
             for name, config in PROVIDERS.items() if config['key']}
 

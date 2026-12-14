@@ -54,8 +54,7 @@ Debian/Ubuntu'da `venv` bulunamıyorsa `sudo apt install python3-venv` komutunu 
 
 Tarayıcıdan **http://127.0.0.1:8000** adresini açın.
 
-**Yeni tasarım `run.py` ile açılır.** `streamlit run main.py` eski Streamlit ekranını
-8501 portunda açar; iki arayüz aynı yerel arşivi kullanır. React kaynaklarını
+Uygulama `run.py` ile açılır. React kaynaklarını
 değiştirdikten sonra `npm --prefix frontend run build` komutunu yeniden çalıştırın.
 Sonraki açılışlarda yalnızca `.venv/bin/python run.py` yeterlidir.
  Terminal açık kalmalıdır;
@@ -88,7 +87,8 @@ $env:ABUSEIPDB_API_KEY="kendi-anahtariniz"
 ```
 
 Bu komutlar o terminalde başlatılan uygulama için geçerlidir. Alternatif olarak
-`.streamlit/secrets.toml` dosyası kullanabilirsiniz:
+proje kökünde `secrets.toml` dosyası kullanabilirsiniz
+(eski kurulumlardaki `.streamlit/secrets.toml` da okunur):
 
 ```toml
 VIRUSTOTAL_API_KEY = "kendi-anahtariniz"
@@ -136,7 +136,6 @@ ziyaret edilebilir bağlantılar olarak gösterilmez; rapor bağlantıları sağ
 - Tek kaynağı yeniden denemek yeni analiz kaydı açar; önceki raporu değiştirmez.
 - İlişkiler sağlayıcıların açık host/domain alanlarından üretilir; ortak sahiplik
   veya zararlı faaliyet sonucu çıkarılmaz.
-- `main.py` eski Streamlit arayüzüdür; ihtiyaç halinde kullanılabilir.
 
 Geliştirme için bir terminalde `python run.py`, diğerinde `npm --prefix frontend run dev`
 çalıştırın. Vite, `/api` isteklerini 8000 portundaki Python servisine yönlendirir.

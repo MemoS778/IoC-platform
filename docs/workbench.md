@@ -1,5 +1,7 @@
 # Workbench uygulama notları
 
+> Not: Bu belge kaldırılan Streamlit arayüzü dönemine aittir; tarihsel kayıt olarak tutulur.
+
 ## Uygulanan tasarım
 
 Dengeli kurumsal yön, mevcut Streamlit ve SQLite yapısına uygulandı. Analiz açılış
