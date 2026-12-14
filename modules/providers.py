@@ -9,12 +9,34 @@ from urllib.parse import quote
 
 import requests
 
+from modules.free_sources import FETCHERS, HTTPStatus
 from utils.indicators import parse_indicator
 
 PROVIDERS = {
-    "internetdb": {"name": "InternetDB", "types": ("ip",), "key": None, "interval": 1, "daily": 1000, "ttl": 3600},
-    "virustotal": {"name": "VirusTotal", "types": ("ip", "domain", "hash"), "key": "VIRUSTOTAL_API_KEY", "interval": 16, "daily": 500, "ttl": 3600},
-    "abuseipdb": {"name": "AbuseIPDB", "types": ("ip",), "key": "ABUSEIPDB_API_KEY", "interval": 1, "daily": 1000, "ttl": 3600},
+    "threatfeeds": {"name": "Açık Tehdit Listeleri", "types": ("ip", "domain"), "key": None, "interval": 0, "daily": 100000, "ttl": 3600,
+                    "category": "Tehdit listesi", "homepage": "https://feodotracker.abuse.ch/",
+                    "description": "Feodo Tracker C2, Tor çıkış düğümleri, Emerging Threats, Spamhaus DROP ve Phishing.Database listelerinde eşleşme."},
+    "greynoise": {"name": "GreyNoise", "types": ("ip",), "key": None, "interval": 2, "daily": 50, "ttl": 21600,
+                  "category": "İnternet taraması", "homepage": "https://viz.greynoise.io/",
+                  "description": "IP'nin internet genelinde tarama yaparken görülüp görülmediği ve sınıflaması (Community API)."},
+    "internetdb": {"name": "InternetDB", "types": ("ip",), "key": None, "interval": 1, "daily": 1000, "ttl": 3600,
+                   "category": "Ağ görünürlüğü", "homepage": "https://internetdb.shodan.io/",
+                   "description": "Açık portlar, host adları, CPE ve olası CVE kayıtları (Shodan, haftalık)."},
+    "rdap": {"name": "RDAP", "types": ("ip", "domain"), "key": None, "interval": 1, "daily": 2000, "ttl": 86400,
+             "category": "Kayıt / sahiplik", "homepage": "https://about.rdap.org/",
+             "description": "IP bloğu sahibi ve ülke; alan adı için kayıt kuruluşu, kayıt tarihi ve yaşı."},
+    "dns": {"name": "DNS", "types": ("domain",), "key": None, "interval": 0, "daily": 10000, "ttl": 3600,
+            "category": "Altyapı", "homepage": "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/",
+            "description": "A, AAAA, MX, NS ve TXT kayıtları (Cloudflare DNS-over-HTTPS)."},
+    "hashlookup": {"name": "CIRCL hashlookup", "types": ("hash",), "key": None, "interval": 1, "daily": 2000, "ttl": 86400,
+                   "category": "Bilinen dosya", "homepage": "https://hashlookup.circl.lu/",
+                   "description": "Hash'in NSRL ve paket depoları gibi bilinen dosya veritabanlarında olup olmadığı."},
+    "virustotal": {"name": "VirusTotal", "types": ("ip", "domain", "hash"), "key": "VIRUSTOTAL_API_KEY", "interval": 16, "daily": 500, "ttl": 3600,
+                   "category": "Çoklu motor taraması", "homepage": "https://www.virustotal.com/",
+                   "description": "IP, domain ve dosya hash'leri için motor tespitleri. Ücretsiz hesap anahtarı gerekir."},
+    "abuseipdb": {"name": "AbuseIPDB", "types": ("ip",), "key": "ABUSEIPDB_API_KEY", "interval": 1, "daily": 1000, "ttl": 3600,
+                  "category": "Kötüye kullanım raporu", "homepage": "https://www.abuseipdb.com/",
+                  "description": "Topluluk kötüye kullanım raporları ve güven puanı. Ücretsiz hesap anahtarı gerekir."},
 }
 STATUS_LABELS = {
     "ok": "Veri alındı", "not_found": "Kayıt yok", "missing_key": "Anahtar gerekli",
@@ -72,11 +94,41 @@ def validate_vt_identity(obj, indicator):
         raise ValueError("Gösterge kimliği uyuşmazlığı")
 
 
+def http_error(provider, response):
+    if response.status_code in (401, 403):
+        return result(provider, "unauthorized", "API anahtarını ve hesabın erişim yetkisini kontrol edin.")
+    if response.status_code == 429:
+        item = result(provider, "rate_limited", "Kaynak istek sınırını bildirdi. Daha sonra yeniden deneyin.")
+        wait = retry_after_seconds(response.headers.get("Retry-After"), fallback=None)
+        item["retry_after"] = wait if wait is not None else 60
+        item["retry_after_known"] = wait is not None
+        return item
+    return result(provider, "error", f"Kaynak HTTP {response.status_code} yanıtı verdi.")
+
+
+def fetch_keyless(provider, indicator):
+    try:
+        status, data, updated, message = FETCHERS[provider](indicator)
+        return result(provider, status, message, data=data, source_updated_at=updated)
+    except HTTPStatus as exc:
+        return http_error(provider, exc.response)
+    except requests.Timeout:
+        return result(provider, "timeout", "Kaynak 20 saniyelik okuma süresi içinde yanıt vermedi.")
+    except requests.exceptions.JSONDecodeError:
+        return result(provider, "invalid_response", "Kaynak geçerli bir JSON yanıtı döndürmedi.")
+    except requests.RequestException:
+        return result(provider, "error", "Kaynağa bağlanılamadı. Ağ bağlantınızı kontrol edin.")
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError):
+        return result(provider, "invalid_response", "Kaynak yanıtı beklenen veri sözleşmesine uymuyor.")
+
+
 def fetch(provider, indicator, api_key=""):
     if provider not in PROVIDERS or indicator.kind not in PROVIDERS[provider]["types"]:
         raise ValueError("Desteklenmeyen kaynak veya gösterge türü")
+    if provider in FETCHERS:
+        return fetch_keyless(provider, indicator)
     value = quote(indicator.value, safe="")
-    headers = {"Accept": "application/json", "User-Agent": "IoC-Platform/0.2"}
+    headers = {"Accept": "application/json", "User-Agent": "IoC-Platform/1.0"}
     params = None
     if provider == "internetdb":
         url = f"https://internetdb.shodan.io/{value}"
@@ -92,16 +144,8 @@ def fetch(provider, indicator, api_key=""):
         response = requests.get(url, headers=headers, params=params, timeout=(5, 20))
         if response.status_code == 404:
             return result(provider, "not_found", "Kaynakta kayıt bulunamadı; güvenli olduğu anlamına gelmez.")
-        if response.status_code in (401, 403):
-            return result(provider, "unauthorized", "API anahtarını ve hesabın erişim yetkisini kontrol edin.")
-        if response.status_code == 429:
-            item = result(provider, "rate_limited", "Kaynak istek sınırını bildirdi. Daha sonra yeniden deneyin.")
-            wait = retry_after_seconds(response.headers.get("Retry-After"), fallback=None)
-            item["retry_after"] = wait if wait is not None else 60
-            item["retry_after_known"] = wait is not None
-            return item
         if response.status_code >= 400:
-            return result(provider, "error", f"Kaynak HTTP {response.status_code} yanıtı verdi.")
+            return http_error(provider, response)
         payload = response.json()
         if provider == "internetdb":
             if ipaddress.ip_address(payload["ip"]) != ipaddress.ip_address(indicator.value):

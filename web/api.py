@@ -23,7 +23,7 @@ from services.analysis import analyze
 from services.batch import run_batch, split_indicators
 from storage.database import Database, DEFAULT_PATH, STATES
 from utils.indicators import parse_indicator
-from utils.evidence import evidence_summary, source_finding
+from utils.evidence import evidence_summary, source_facts, source_finding
 from utils.reports import export_csv, export_json
 from utils.stix import export_stix
 
@@ -42,7 +42,7 @@ def server_keys():
 
 
 def relationships(record):
-    """Yalnızca sağlayıcının açıkça ilişkilendirdiği host/domain alanları."""
+    """Yalnızca sağlayıcıların açıkça bildirdiği host, domain ve DNS bağlantıları."""
     indicator = record['report']['indicator']
     nodes = [{'id': 'root', 'value': indicator['value'], 'kind': indicator['type']}]
     edges = []
@@ -51,28 +51,35 @@ def relationships(record):
         if source['status'] != 'ok':
             continue
         data = source['data']
-        if source['provider'] == 'internetdb':
-            values = data.get('hostnames') or []
-        elif source['provider'] == 'abuseipdb' and data.get('domain'):
-            values = [data['domain']]
+        provider = source['provider']
+        if provider == 'internetdb':
+            values = [(v, 'Bildirilen host adı') for v in data.get('hostnames') or []]
+        elif provider == 'abuseipdb' and data.get('domain'):
+            values = [(data['domain'], 'Bildirilen domain')]
+        elif provider == 'dns':
+            records = data.get('records') or {}
+            values = ([(v, 'DNS çözümlemesi (A)') for v in records.get('A') or []]
+                      + [(v, 'DNS çözümlemesi (AAAA)') for v in records.get('AAAA') or []]
+                      + [(v, 'Ad sunucusu (NS)') for v in records.get('NS') or []]
+                      + [(v, 'Posta sunucusu (MX)') for v in records.get('MX') or []])
         else:
             values = []
         seen = set()
-        for value in values:
+        for value, label in values[:40]:
             try:
                 parsed = parse_indicator(value)
             except (ValueError, TypeError, AttributeError):
                 continue
-            if parsed.kind != 'domain' or parsed.value == indicator['value'] or parsed.value in seen:
+            allowed = ('domain', 'ip') if provider == 'dns' else ('domain',)
+            if parsed.kind not in allowed or parsed.value == indicator['value'] or (parsed.value, label) in seen:
                 continue
-            seen.add(parsed.value)
+            seen.add((parsed.value, label))
             if parsed.value not in by_value:
                 node_id = 'n' + str(len(nodes))
                 by_value[parsed.value] = node_id
-                nodes.append({'id': node_id, 'value': parsed.value, 'kind': 'domain'})
-            edges.append({'source': 'root', 'target': by_value[parsed.value], 'provider': source['provider'],
-                          'label': 'Bildirilen host adı' if source['provider'] == 'internetdb' else 'Bildirilen domain',
-                          'retrieved_at': source['retrieved_at']})
+                nodes.append({'id': node_id, 'value': parsed.value, 'kind': parsed.kind})
+            edges.append({'source': 'root', 'target': by_value[parsed.value], 'provider': provider,
+                          'label': label, 'retrieved_at': source['retrieved_at']})
     return {'nodes': nodes, 'edges': edges}
 
 
@@ -81,6 +88,7 @@ def decorate(record):
     record['relationships'] = relationships(record)
     for source in record['report']['sources']:
         source['finding'] = source_finding(source)
+        source['facts'] = source_facts(source)
         # Links target the provider, never the investigated domain itself.
         value = quote(record['indicator'], safe='')
         provider = source['provider']
@@ -91,6 +99,11 @@ def decorate(record):
             source['report_url'] = f'https://www.abuseipdb.com/check/{value}'
         elif provider == 'internetdb':
             source['report_url'] = f'https://internetdb.shodan.io/{value}'
+        elif provider == 'greynoise':
+            source['report_url'] = f'https://viz.greynoise.io/ip/{value}'
+        elif provider == 'hashlookup':
+            algorithm = {32: 'md5', 40: 'sha1', 64: 'sha256'}.get(len(record['indicator']), 'sha256')
+            source['report_url'] = f'https://hashlookup.circl.lu/lookup/{algorithm}/{value}'
     return record
 
 
@@ -149,7 +162,9 @@ def create_app(database_path=None):
         keys = server_keys()
         return {'providers': [{'id': name, 'name': config['name'], 'types': config['types'],
                                 'configured': not config['key'] or bool(keys.get(name)),
-                                'requires_key': bool(config['key']), 'env': config['key']}
+                                'requires_key': bool(config['key']), 'env': config['key'],
+                                'description': config['description'], 'category': config['category'],
+                                'homepage': config['homepage']}
                                for name, config in PROVIDERS.items()], 'states': STATES, 'statuses': STATUS_LABELS,
                 'types': ['ip', 'domain', 'hash']}
 
@@ -241,7 +256,7 @@ def create_app(database_path=None):
             jobs[job_id] = {'state': 'running', 'sources': [], 'created': time.time()}
         def received(source):
             with lock:
-                jobs[job_id]['sources'].append({**source, 'finding': source_finding(source)})
+                jobs[job_id]['sources'].append({**source, 'finding': source_finding(source), 'facts': source_facts(source)})
         def work():
             try:
                 outcome = analyze(body.indicator, providers, keys, db, force=body.force, persist=persist, on_source_result=received)
