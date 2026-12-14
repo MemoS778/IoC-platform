@@ -18,8 +18,11 @@ kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 - Kaynak bazlı yerel istek sınırlaması ve kalıcı önbellek.
 - `example[.]com` gibi göstergelerin normalizasyonu; Unicode domainlerde IDNA 2008 / geçişsiz UTS #46 ile kimliğin korunması.
 
+- **Toplu analiz:** En fazla 50 göstergeyi yapıştırıp sırayla sorgulama; geçersiz, tekrar eden ve
+  desteklenmeyen girdiler ayrı raporlanır, VirusTotal aralığı beklenir, iş yarıda durdurulabilir.
+
 Birleşik risk skoru hesaplanmaz; kaynakların tespit ve itibar verileri ayrı
-gösterilir. Toplu sorgulama ve IDS kuralı üretimi bu sürüme dahil değildir.
+gösterilir. IDS kuralı üretimi bu sürüme dahil değildir.
 
 ## Kurulum
 

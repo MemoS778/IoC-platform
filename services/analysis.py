@@ -2,12 +2,20 @@
 
 from datetime import datetime, timezone, timedelta
 import hashlib
+import time
 
 from modules.providers import PROVIDERS, fetch, result
 from utils.indicators import parse_indicator
 
 
-def analyze(raw, selected, keys, database, force=False, progress=None, *, persist=True, on_source_result=None):
+def analyze(raw, selected, keys, database, force=False, progress=None, *, persist=True, on_source_result=None,
+            max_interval_wait=0, sleep=time.sleep):
+    """Göstergeyi seçilen kaynaklarda sorgular.
+
+    max_interval_wait > 0 ise kısa aralık (interval) blokları için en fazla o kadar saniye
+    beklenip yeniden denenir; toplu sorguda VirusTotal'ın 16 sn aralığı bu sayede hata
+    yerine beklemeye dönüşür. Günlük sınır ve kaynağın 429 yanıtı beklenmez.
+    """
     indicator = parse_indicator(raw)
     if indicator.kind == "ip" and not indicator.is_public_ip:
         raise ValueError("Canlı analiz için genel kullanıma açık bir IP adresi girin.")
@@ -40,6 +48,15 @@ def analyze(raw, selected, keys, database, force=False, progress=None, *, persis
             accept(cached)
             continue
         block = database.reserve_details(identity, config["interval"], config["daily"])
+        for _ in range(3):
+            if not (block and block["reason"] == "interval" and max_interval_wait > 0):
+                break
+            wait = (datetime.fromisoformat(block["retry_at"]) - datetime.now(timezone.utc)).total_seconds()
+            if wait > max_interval_wait:
+                break
+            if sleep(max(wait, 0) + 0.05) is False:  # İptal edilebilir bekleme False döndürür.
+                break
+            block = database.reserve_details(identity, config["interval"], config["daily"])
         if block:
             accept({**result(provider, "rate_limited", block["message"]), "retry_at": block["retry_at"], "limit_reason": block["reason"]})
             continue

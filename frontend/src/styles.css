@@ -2259,3 +2259,32 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+/* Toplu analiz */
+.batch-panel {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.batch-label {
+  font-weight: 600;
+}
+.batch-panel textarea {
+  width: 100%;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  resize: vertical;
+}
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.batch-progress {
+  width: 100%;
+  margin: 8px 0 12px;
+}
+.batch-message {
+  display: block;
+  margin-top: 4px;
+}

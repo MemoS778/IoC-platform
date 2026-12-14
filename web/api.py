@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 from urllib.parse import quote
 import json
 import os
@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from modules.providers import PROVIDERS, STATUS_LABELS
 from services.analysis import analyze
+from services.batch import run_batch, split_indicators
 from storage.database import Database, DEFAULT_PATH, STATES
 from utils.indicators import parse_indicator
 from utils.evidence import evidence_summary, source_finding
@@ -95,6 +96,12 @@ def decorate(record):
 
 class AnalysisInput(BaseModel):
     indicator: str = Field(min_length=1, max_length=2048)
+    providers: list[str] = Field(min_length=1, max_length=3)
+    force: bool = False
+
+
+class BatchInput(BaseModel):
+    text: str = Field(min_length=1, max_length=20000)
     providers: list[str] = Field(min_length=1, max_length=3)
     force: bool = False
 
@@ -256,6 +263,56 @@ def create_app(database_path=None):
         if provider not in PROVIDERS:
             raise HTTPException(404)
         return start(AnalysisInput(indicator='1.1.1.1', providers=[provider]), False)
+
+    cancels = {}
+
+    @app.post('/api/batches', status_code=202)
+    def submit_batch(body: BatchInput):
+        providers = list(dict.fromkeys(body.providers))
+        if any(p not in PROVIDERS for p in providers):
+            raise HTTPException(422, 'Bilinmeyen kaynak.')
+        try:
+            items = split_indicators(body.text)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        if not any(item['status'] == 'pending' for item in items):
+            raise HTTPException(422, 'Sorgulanabilir geçerli gösterge bulunamadı.')
+        keys = server_keys()
+        job_id = uuid.uuid4().hex
+        cancelled = Event()
+        with lock:
+            if sum(job['state'] == 'running' for job in jobs.values()) >= 3:
+                raise HTTPException(429, 'Üç sorgu sürüyor; tamamlanmasını bekleyin.')
+            jobs[job_id] = {'state': 'running', 'kind': 'batch', 'items': items, 'sources': [], 'created': time.time()}
+            cancels[job_id] = cancelled
+
+        def update(index, changes):
+            with lock:
+                jobs[job_id]['items'][index].update(changes)
+
+        def work():
+            try:
+                state = run_batch(items, providers, keys, db, force=body.force, update=update, cancelled=cancelled)
+                with lock:
+                    jobs[job_id]['state'] = state
+            except Exception:
+                with lock:
+                    jobs[job_id].update(state='error', error='Toplu sorgu tamamlanamadı.')
+            finally:
+                with lock:
+                    cancels.pop(job_id, None)
+        executor.submit(work)
+        return {'job_id': job_id}
+
+    @app.post('/api/batches/{job_id}/cancel')
+    def cancel_batch(job_id: str):
+        with lock:
+            if job_id not in jobs or jobs[job_id].get('kind') != 'batch':
+                raise HTTPException(404, 'Toplu sorgu bulunamadı.')
+            event = cancels.get(job_id)
+        if event:
+            event.set()
+        return {'cancelled': True}
 
     @app.get('/api/jobs/{job_id}')
     def job(job_id: str):

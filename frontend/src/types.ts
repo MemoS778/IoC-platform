@@ -78,6 +78,23 @@ export type Job = {
   report?: Analysis['report'];
   error?: string;
 };
+export type BatchItem = {
+  input: string;
+  valid: boolean;
+  value?: string;
+  kind?: string;
+  status: string;
+  message?: string;
+  duplicate?: boolean;
+  record_id?: string | null;
+  report_status?: string | null;
+};
+export type BatchJob = {
+  state: 'running' | 'done' | 'error' | 'cancelled';
+  kind: 'batch';
+  items: BatchItem[];
+  error?: string;
+};
 export const providerNames: Record<string, string> = {
   internetdb: 'InternetDB',
   virustotal: 'VirusTotal',

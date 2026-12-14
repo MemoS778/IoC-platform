@@ -6,6 +6,7 @@ import uvicorn
 from modules.providers import result
 from services.analysis import analyze as real_analyze
 import services.analysis
+import services.batch
 import web.api
 
 
@@ -26,6 +27,7 @@ def fixture_analyze(raw, selected, keys, database, *args, persist=True, **kwargs
 if __name__ == '__main__':
     services.analysis.fetch = fixture_fetch
     web.api.analyze = fixture_analyze
+    services.batch.analyze = fixture_analyze
     web.api.server_keys = lambda: {'virustotal': 'test-only', 'abuseipdb': 'test-only'}
     with tempfile.TemporaryDirectory(prefix='ioc-browser-') as directory:
         uvicorn.run(web.api.create_app(Path(directory) / 'test.db'), host='127.0.0.1', port=8000)

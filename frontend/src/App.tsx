@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
+  ListChecks,
   ScanLine,
   History,
   Radio,
@@ -31,10 +32,12 @@ import { Badge, CopyButton, Empty, Modal, SourceCard, HistoryTable } from './com
 import { Result } from './pages/Result';
 import { SourcesPage } from './pages/SourcesPage';
 import { SettingsPage } from './pages/SettingsPage';
-type Page = 'overview' | 'analysis' | 'history' | 'sources' | 'settings';
+import { BatchPage } from './pages/BatchPage';
+type Page = 'overview' | 'analysis' | 'batch' | 'history' | 'sources' | 'settings';
 const navigation = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'analysis', label: 'Gösterge Analizi', icon: ScanLine },
+  { id: 'batch', label: 'Toplu Analiz', icon: ListChecks },
   { id: 'history', label: 'Analiz Geçmişi', icon: History },
   { id: 'sources', label: 'Kaynaklar', icon: Radio },
   { id: 'settings', label: 'Ayarlar', icon: Settings },
@@ -966,6 +969,19 @@ export default function App() {
                 )}
               </section>
             </>
+          )}
+          {page === 'batch' && (
+            <BatchPage
+              config={config}
+              notify={notify}
+              fail={fail}
+              onFinished={() => setRevision((r) => r + 1)}
+              openRecord={(id) =>
+                api<Analysis>('/analyses/' + id)
+                  .then(fullReport)
+                  .catch(fail)
+              }
+            />
           )}
           {page === 'sources' && (
             <SourcesPage

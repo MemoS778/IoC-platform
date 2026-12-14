@@ -195,6 +195,28 @@ try {
   console.log(
     'PASS valid query, partial results, source graph, keyboard tabs, review persistence and quick panel',
   );
+  await click('Toplu Analiz');
+  await waitText('Toplu analiz');
+  await evaluate(
+    `(()=>{const e=document.querySelector('#batch-text');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'8.8.8.8\\n10.0.0.1\\n8.8.8.8\\nexample.org');e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+  );
+  // VirusTotal'ın 16 sn aralığı testi yavaşlatmasın.
+  await evaluate(
+    `[...document.querySelectorAll('.batch-panel .provider-chip')].filter(b=>b.textContent.includes('VirusTotal')&&b.getAttribute('aria-pressed')==='true').forEach(b=>b.click())`,
+  );
+  await click('Toplu analizi başlat');
+  await waitText('Toplu sorgu tamamlandı.');
+  await waitText('Geçersiz');
+  await waitText('Tekrar');
+  await waitText('Atlandı');
+  await noOverflow();
+  await screenshot('desktop-batch');
+  await click('Raporu aç');
+  await until(
+    () => evaluate("document.querySelector('.result-indicator h1')?.textContent==='8.8.8.8'"),
+    'batch report opens',
+  );
+  console.log('PASS batch analysis: invalid, duplicate, unsupported type and report link');
   await send('Emulation.setDeviceMetricsOverride', {
     width: 390,
     height: 844,
