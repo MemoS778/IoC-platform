@@ -63,6 +63,21 @@ class OperationsTests(unittest.TestCase):
             self.assertEqual(connection.execute('SELECT indicator FROM analyses').fetchall(), [('example.com',)])
         self.assertEqual(self.version(copy), SCHEMA_VERSION)
 
+    def test_screenshot_proxy_validates_id_and_caches(self):
+        from unittest.mock import MagicMock
+        with patch('web.api.server_keys', return_value={}):
+            client = self.enterContext(TestClient(create_app(self.path)))
+        self.assertEqual(client.get('/api/screenshots/..%2F..%2Fetc').status_code, 404)
+        png = MagicMock(status_code=200, content=b'\x89PNG\r\n\x1a\nfake')
+        scan = '01a2c9c8-6879-715b-a783-2eea79656413'
+        with patch.dict('os.environ', {'IOC_FEED_DIR': str(Path(self.temp.name) / 'feeds')}), \
+                patch('web.api.free_get', return_value=png) as get:
+            first = client.get('/api/screenshots/' + scan)
+            second = client.get('/api/screenshots/' + scan)
+        self.assertEqual((first.status_code, first.headers['content-type']), (200, 'image/png'))
+        self.assertEqual(second.content, png.content)
+        self.assertEqual(get.call_count, 1)  # İkinci istek diskteki kopyadan.
+
     def test_demo_mode_never_calls_live_sources(self):
         import services.analysis
         import services.batch

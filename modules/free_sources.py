@@ -11,6 +11,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 import threading
 import time
 
@@ -191,6 +192,8 @@ def hashlookup(indicator):
         "mimetype": payload.get("mimetype"), "database": payload.get("db") or payload.get("source"),
         "trust": payload.get("hashlookup:trust"), "known_parents": payload.get("hashlookup:parent-total"),
         "sha256": (payload.get("SHA-256") or "").lower() or None,
+        "md5": (payload.get("MD5") or "").lower() or None, "sha1": (payload.get("SHA-1") or "").lower() or None,
+        "known_malicious": payload.get("KnownMalicious") or None,
     }
     return "ok", data, None, ""
 
@@ -237,6 +240,16 @@ def _parse_spamhaus(text):
     return networks
 
 
+def _parse_url_hosts(text):
+    hosts = {}
+    for line in _lines(text):
+        host = urlsplit(line).hostname
+        if host and "." in host:
+            for name in {host.lower(), host.lower().removeprefix("www.")}:
+                hosts.setdefault(name, {"detail": line[:200]})
+    return hosts
+
+
 def _parse_domains(text):
     return {line.lower().rstrip(".") for line in _lines(text) if "." in line and " " not in line}
 
@@ -261,6 +274,10 @@ FEEDS = {
                         "types": ("domain",),
                         "url": "https://malware-filter.gitlab.io/malware-filter/phishing-filter-domains.txt",
                         "parse": _parse_domains},
+    "blocklist_de": {"name": "blocklist.de saldırganları (48 saat)", "category": "Son 48 saatte saldırı raporu",
+                     "types": ("ip",), "url": "https://lists.blocklist.de/lists/all.txt", "parse": _parse_ip_lines},
+    "openphish": {"name": "OpenPhish oltalama URL'leri", "category": "Oltalama (phishing) alan adı", "types": ("domain",),
+                  "url": "https://openphish.com/feed.txt", "parse": _parse_url_hosts},
     "phishing_db": {"name": "Phishing.Database aktif alan adları", "category": "Oltalama (phishing) alan adı",
                     "types": ("domain",),
                     "url": "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
@@ -400,7 +417,18 @@ class FeedCache:
         if feodo and feodo["ok"]:
             rows = [{"ip": ip, **{k: v for k, v in item.items() if k != "detail"}} for ip, item in feodo["data"].items()]
             recent = sorted(rows, key=lambda r: r.get("last_online") or r.get("first_seen") or "", reverse=True)[:8]
-        return {"lists": lists, "recent_c2": recent}
+        with self.lock:
+            phish = self.entries.get("openphish")
+        phishing, seen = [], set()
+        if phish and phish["ok"]:
+            for host, item in phish["data"].items():
+                bare = host.removeprefix("www.")
+                if bare not in seen:
+                    seen.add(bare)
+                    phishing.append({"host": host, "url": item.get("detail")})
+                if len(phishing) == 8:
+                    break
+        return {"lists": lists, "recent_c2": recent, "recent_phishing": phishing}
 
     def warm(self):
         """Uygulama açılışında tüm listeleri arka planda hazırla."""
@@ -424,7 +452,9 @@ def _feed_match(key, data, indicator):
         for i in range(len(labels) - 1):
             candidate = ".".join(labels[i:])
             if candidate in data:
-                return "Alan adının kendisi listede" if i == 0 else f"Üst alan adı listede: {candidate}"
+                label = "Alan adının kendisi listede" if i == 0 else f"Üst alan adı listede: {candidate}"
+                detail = data[candidate].get("detail") if isinstance(data, dict) else None
+                return f"{label} · {detail}" if detail else label
         return None
     hit = data.get(indicator.value)
     return None if hit is None else (hit.get("detail") or "Listede")

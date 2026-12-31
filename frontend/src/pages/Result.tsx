@@ -3,8 +3,45 @@ import { ArrowLeft, RefreshCw, Download, Check } from 'lucide-react';
 import { api, Analysis, Config, kindNames, stamp, toneOf } from '../types';
 import { Badge, CopyButton, EvidenceStrip, SourceCard } from '../components';
 import { Graph } from '../Graph';
+import { Recon, hasRecon } from './Recon';
+import { number } from '../intel';
 
-const TABS = ['Genel Bakış', 'Kaynak Bulguları', 'İlişkiler', 'Ham Veri'] as const;
+type Data = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** Başlığın altındaki tek satırlık kimlik: kim, nerede, ne zamandan beri. */
+function profile(record: Analysis): string[] {
+  const data = (id: string) =>
+    record.report.sources.find((s) => s.provider === id && s.status === 'ok')?.data as
+      Data | undefined;
+  const parts: (string | null | undefined)[] = [];
+  const ripe = data('ripestat'),
+    rdap = data('rdap'),
+    fp = data('footprint'),
+    subs = data('subdomains'),
+    otx = data('otx'),
+    file = data('hashlookup');
+  if (record.kind === 'ip') {
+    const asn = ripe?.asns?.[0];
+    parts.push(asn ? `AS${asn.asn} ${asn.holder}` : rdap?.organization || rdap?.network_name);
+    parts.push(ripe?.prefix || rdap?.range);
+    parts.push([ripe?.geo?.city, ripe?.geo?.country || rdap?.country].filter(Boolean).join(', '));
+    parts.push(ripe?.abuse_contacts?.[0]);
+  } else if (record.kind === 'domain') {
+    parts.push(rdap?.registrar);
+    if (rdap?.registered) parts.push(`kayıt ${String(rdap.registered).slice(0, 10)}`);
+    if (fp?.tranco?.rank) parts.push(`Tranco #${number.format(fp.tranco.rank)}`);
+    if (fp?.wayback?.first) parts.push(`ilk arşiv ${fp.wayback.first}`);
+    if (subs?.total) parts.push(`${number.format(subs.total)} alt alan adı`);
+  } else {
+    parts.push(file?.file_name);
+    if (file?.file_size) parts.push(`${number.format(Number(file.file_size))} bayt`);
+    if (file?.known_malicious) parts.push(`bilinen zararlı (${file.known_malicious})`);
+  }
+  if (otx?.pulse_count) parts.push(`OTX ${number.format(otx.pulse_count)} rapor`);
+  return parts.filter((p): p is string => Boolean(p));
+}
+
+const TABS = ['Genel Bakış', 'Keşif', 'Kaynak Bulguları', 'İlişkiler', 'Ham Veri'] as const;
 
 export function Result({
   record,
@@ -16,6 +53,7 @@ export function Result({
   onRun,
   download,
   onSave,
+  onInvestigate,
 }: {
   record: Analysis;
   tab: string;
@@ -26,6 +64,7 @@ export function Result({
   onRun: (p?: string[]) => void;
   download: (f: string) => void;
   onSave: (r: Analysis) => void;
+  onInvestigate: (value: string) => void;
 }) {
   const [notes, setNotes] = useState(record.notes),
     [tags, setTags] = useState(record.tags),
@@ -60,6 +99,8 @@ export function Result({
   const findings = strip.filter((s) => s.tone === 'finding').length;
   const relationCount = record.relationships.edges.length;
   const hasGraph = relationCount > 0;
+  const reconReady = hasRecon(record);
+  const identity = profile(record);
   const lead = findings
     ? `${findings} kaynak bulgu bildirdi.`
     : sources.some((s) => s.status === 'ok')
@@ -91,6 +132,13 @@ export function Result({
           <h1>{record.indicator}</h1>
           <CopyButton value={record.indicator} notify={notify} />
         </div>
+        {identity.length > 0 && (
+          <p className="result-profile">
+            {identity.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
+        )}
         <div className="result-meta">
           <Badge status={record.report.status} />
           <span className="muted">{stamp(record.created_at)}</span>
@@ -157,8 +205,14 @@ export function Result({
               tabs[next].focus();
               tabs[next].click();
             }}
-            disabled={label === 'İlişkiler' && !hasGraph}
-            title={label === 'İlişkiler' && !hasGraph ? 'Kaynaklar ilişki bildirmedi' : undefined}
+            disabled={(label === 'İlişkiler' && !hasGraph) || (label === 'Keşif' && !reconReady)}
+            title={
+              label === 'İlişkiler' && !hasGraph
+                ? 'Kaynaklar ilişki bildirmedi'
+                : label === 'Keşif' && !reconReady
+                  ? 'Keşif kaynakları seçilmedi veya veri dönmedi'
+                  : undefined
+            }
             onClick={() => setTab(label)}
           >
             {label}
@@ -261,7 +315,10 @@ export function Result({
             ))}
           </div>
         )}
-        {tab === 'İlişkiler' && hasGraph && <Graph key={record.id} data={record.relationships} />}
+        {tab === 'Keşif' && reconReady && <Recon record={record} onInvestigate={onInvestigate} />}
+        {tab === 'İlişkiler' && hasGraph && (
+          <Graph key={record.id} data={record.relationships} onInvestigate={onInvestigate} />
+        )}
         {tab === 'Ham Veri' && (
           <section className="raw-panel">
             <div className="section-head">

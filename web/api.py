@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
-from threading import Event, Lock
+from threading import Event, Lock, Thread
 from urllib.parse import quote
 import json
 import os
@@ -11,7 +11,10 @@ import sqlite3
 import tempfile
 import time
 import tomllib
+import re
 import uuid
+
+import requests
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -19,7 +22,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from modules.free_sources import feed_cache
+from modules.free_sources import _get as free_get, default_feed_dir, feed_cache
+from modules.recon import FETCHERS as RECON_FETCHERS, report_url as recon_report_url, top_attackers
 from modules.providers import PROVIDERS, STATUS_LABELS
 from services.analysis import analyze
 from services.batch import run_batch, split_indicators
@@ -43,45 +47,85 @@ def server_keys():
             for name, config in PROVIDERS.items() if config['key']}
 
 
+SCAN_ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+GRAPH_SUBDOMAINS = 60  # Grafik okunur kalsın; tam liste Keşif sekmesindeki tablodadır.
+
+
 def relationships(record):
-    """Yalnızca sağlayıcıların açıkça bildirdiği host, domain ve DNS bağlantıları."""
+    """Yalnızca kaynakların açıkça bildirdiği bağlantılar; her kenar kaynağını taşır.
+
+    Düğümlerin `layer` alanı katmanlı yerleşim içindir: 0 kök, 1 doğrudan, 2 ikinci adım.
+    """
     indicator = record['report']['indicator']
-    nodes = [{'id': 'root', 'value': indicator['value'], 'kind': indicator['type']}]
-    edges = []
-    by_value = {indicator['value']: 'root'}
+    nodes = [{'id': 'root', 'value': indicator['value'], 'kind': indicator['type'], 'layer': 0}]
+    edges, by_value, seen = [], {indicator['value']: 'root'}, set()
+
+    def node(value, kind, layer):
+        if value not in by_value:
+            by_value[value] = 'n' + str(len(nodes))
+            nodes.append({'id': by_value[value], 'value': value, 'kind': kind, 'layer': layer})
+        return by_value[value]
+
+    def edge(source_id, target_id, source, label):
+        key = (source_id, target_id, label)
+        if source_id != target_id and key not in seen:
+            seen.add(key)
+            edges.append({'source': source_id, 'target': target_id, 'provider': source['provider'],
+                          'label': label, 'retrieved_at': source['retrieved_at']})
+
+    def indicator_node(value, allowed, layer):
+        try:
+            parsed = parse_indicator(value)
+        except (ValueError, TypeError, AttributeError):
+            return None
+        if parsed.kind not in allowed or parsed.value == indicator['value']:
+            return None
+        return node(parsed.value, parsed.kind, layer)
+
     for source in record['report']['sources']:
         if source['status'] != 'ok':
             continue
-        data = source['data']
-        provider = source['provider']
+        data, provider = source['data'], source['provider']
+        pairs = []
         if provider == 'internetdb':
-            values = [(v, 'Bildirilen host adı') for v in data.get('hostnames') or []]
+            pairs = [(v, 'Bildirilen host adı', ('domain',)) for v in data.get('hostnames') or []]
         elif provider == 'abuseipdb' and data.get('domain'):
-            values = [(data['domain'], 'Bildirilen domain')]
+            pairs = [(data['domain'], 'Bildirilen domain', ('domain',))]
         elif provider == 'dns':
             records = data.get('records') or {}
-            values = ([(v, 'DNS çözümlemesi (A)') for v in records.get('A') or []]
-                      + [(v, 'DNS çözümlemesi (AAAA)') for v in records.get('AAAA') or []]
-                      + [(v, 'Ad sunucusu (NS)') for v in records.get('NS') or []]
-                      + [(v, 'Posta sunucusu (MX)') for v in records.get('MX') or []])
-        else:
-            values = []
-        seen = set()
-        for value, label in values[:40]:
-            try:
-                parsed = parse_indicator(value)
-            except (ValueError, TypeError, AttributeError):
-                continue
-            allowed = ('domain', 'ip') if provider == 'dns' else ('domain',)
-            if parsed.kind not in allowed or parsed.value == indicator['value'] or (parsed.value, label) in seen:
-                continue
-            seen.add((parsed.value, label))
-            if parsed.value not in by_value:
-                node_id = 'n' + str(len(nodes))
-                by_value[parsed.value] = node_id
-                nodes.append({'id': node_id, 'value': parsed.value, 'kind': parsed.kind})
-            edges.append({'source': 'root', 'target': by_value[parsed.value], 'provider': provider,
-                          'label': label, 'retrieved_at': source['retrieved_at']})
+            pairs = ([(v, 'DNS çözümlemesi (A)', ('ip',)) for v in records.get('A') or []]
+                     + [(v, 'DNS çözümlemesi (AAAA)', ('ip',)) for v in records.get('AAAA') or []]
+                     + [(v, 'Ad sunucusu (NS)', ('domain',)) for v in records.get('NS') or []]
+                     + [(v, 'Posta sunucusu (MX)', ('domain',)) for v in records.get('MX') or []])
+        elif provider == 'reverseip':
+            pairs = [(v, 'Aynı IP üzerinde barınıyor', ('domain',)) for v in data.get('domains') or []]
+        for value, label, allowed in pairs[:40]:
+            target = indicator_node(value, allowed, 1)
+            if target:
+                edge('root', target, source, label)
+        if provider == 'subdomains':
+            rows = sorted(data.get('subdomains') or [], key=lambda r: (not r.get('ips'), r['name']))
+            for row in rows[:GRAPH_SUBDOMAINS]:
+                sub = indicator_node(row['name'], ('domain',), 1)
+                if not sub:
+                    continue
+                edge('root', sub, source, 'Alt alan adı (' + ', '.join(row.get('sources') or []) + ')')
+                for address in row.get('ips') or []:
+                    target = indicator_node(address, ('ip',), 2)
+                    if target:
+                        edge(sub, target, source, 'DNS çözümlemesi (A)')
+        elif provider == 'ripestat':
+            for asn in data.get('asns') or []:
+                if asn.get('asn'):
+                    edge('root', node(f"AS{asn['asn']} {asn.get('holder') or ''}".strip(), 'asn', 1), source,
+                         'BGP ile duyuran otonom sistem')
+            if data.get('prefix'):
+                edge('root', node(data['prefix'], 'prefix', 1), source, 'İçinde bulunduğu prefix')
+        elif provider == 'otx':
+            for family in data.get('malware_families') or []:
+                edge('root', node(family, 'aile', 1), source, 'OTX raporlarında ilişkilendirilen zararlı yazılım ailesi')
+            for actor in data.get('adversaries') or []:
+                edge('root', node(actor, 'aktör', 1), source, 'OTX raporlarında adı geçen tehdit aktörü')
     return {'nodes': nodes, 'edges': edges}
 
 
@@ -104,6 +148,10 @@ def decorate(record):
             source['report_url'] = f'https://internetdb.shodan.io/{value}'
         elif provider == 'greynoise':
             source['report_url'] = f'https://viz.greynoise.io/ip/{value}'
+        elif provider in RECON_FETCHERS:
+            url = recon_report_url(provider, record['report']['indicator'])
+            if url:
+                source['report_url'] = url
         elif provider == 'hashlookup':
             algorithm = {32: 'md5', 40: 'sha1', 64: 'sha256'}.get(len(record['indicator']), 'sha256')
             source['report_url'] = f'https://hashlookup.circl.lu/lookup/{algorithm}/{value}'
@@ -128,9 +176,35 @@ class ReviewInput(BaseModel):
     tags: str = Field(max_length=300)
 
 
+ATTACKERS = {'rows': None, 'at': 0.0, 'date': None, 'loading': False}
+ATTACKERS_LOCK = Lock()
+
+
+def _refresh_attackers():
+    try:
+        rows = top_attackers(10)
+        with ATTACKERS_LOCK:
+            ATTACKERS.update(rows=rows, at=time.time(), date=datetime.now(timezone.utc).date().isoformat())
+    except Exception:
+        with ATTACKERS_LOCK:
+            ATTACKERS['at'] = time.time() - 3300  # Başarısızsa 5 dakika sonra yeniden dene.
+    finally:
+        with ATTACKERS_LOCK:
+            ATTACKERS['loading'] = False
+
+
 def intel_snapshot():
-    """Ana ekrandaki tehdit görünümü: listelerin kayıt sayısı, tazeliği ve son C2'ler."""
-    return feed_cache.snapshot()
+    """Ana ekran: listelerin gerçek kayıt sayısı ve tazeliği, son C2'ler, son oltalama
+    adresleri ve SANS ISC'nin bugünkü en çok saldıran IP'leri. Hiçbir zaman ağı beklemez."""
+    snapshot = feed_cache.snapshot()
+    with ATTACKERS_LOCK:
+        stale = time.time() - ATTACKERS['at'] > 3600
+        if stale and not ATTACKERS['loading']:
+            ATTACKERS['loading'] = True
+            Thread(target=_refresh_attackers, daemon=True, name='isc-top').start()
+        snapshot['top_attackers'] = ATTACKERS['rows'] or []
+        snapshot['top_attackers_date'] = ATTACKERS['date']
+    return snapshot
 
 
 def create_app(database_path=None):
@@ -245,6 +319,24 @@ def create_app(database_path=None):
         exporter, media_type, extension = exporters[format]
         return Response(exporter(record), media_type=media_type,
                         headers={'Content-Disposition': f'attachment; filename="ioc-{record_id[:8]}.{extension}"'})
+
+    @app.get('/api/screenshots/{scan_id}')
+    def screenshot(scan_id: str):
+        """urlscan.io ekran görüntüsünü sunucu üzerinden aktarır; tarayıcı üçüncü tarafa gitmez."""
+        if not SCAN_ID.fullmatch(scan_id):
+            raise HTTPException(404)
+        folder = default_feed_dir().parent / 'screenshots'
+        path = folder / f'{scan_id}.png'
+        if not path.exists():
+            try:
+                response = free_get(f'https://urlscan.io/screenshots/{scan_id}.png', timeout=(5, 20))
+            except requests.RequestException:
+                raise HTTPException(504, 'Ekran görüntüsü alınamadı.')
+            if response.status_code != 200 or not response.content.startswith(b'\x89PNG'):
+                raise HTTPException(404)
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(response.content)
+        return Response(path.read_bytes(), media_type='image/png', headers={'Cache-Control': 'max-age=86400'})
 
     @app.get('/api/intel')
     def intel():

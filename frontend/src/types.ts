@@ -33,7 +33,7 @@ export type Summary = {
   differences: string[];
 };
 export type GraphData = {
-  nodes: { id: string; value: string; kind: string }[];
+  nodes: { id: string; value: string; kind: string; layer?: number }[];
   edges: {
     source: string;
     target: string;
@@ -105,6 +105,13 @@ export type BatchJob = {
 };
 export const providerInfo: Record<string, { name: string; category: string }> = {
   threatfeeds: { name: 'Açık Tehdit Listeleri', category: 'Tehdit listesi' },
+  otx: { name: 'AlienVault OTX', category: 'Topluluk istihbaratı' },
+  subdomains: { name: 'Alt alan adları', category: 'Saldırı yüzeyi' },
+  footprint: { name: 'Web ayak izi', category: 'Popülerlik, geçmiş, e-posta' },
+  dshield: { name: 'SANS ISC DShield', category: 'Saldırı sensörleri' },
+  ripestat: { name: 'RIPEstat', category: 'Yönlendirme ve konum' },
+  reverseip: { name: 'Ters IP', category: 'Ortak barındırma' },
+  urlscan: { name: 'urlscan.io', category: 'Geçmiş taramalar' },
   greynoise: { name: 'GreyNoise', category: 'İnternet taraması' },
   internetdb: { name: 'InternetDB', category: 'Ağ görünürlüğü' },
   rdap: { name: 'RDAP', category: 'Kayıt ve sahiplik' },

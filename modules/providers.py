@@ -9,13 +9,37 @@ from urllib.parse import quote
 
 import requests
 
-from modules.free_sources import FETCHERS, HTTPStatus
+from modules.free_sources import FETCHERS as FEED_FETCHERS, HTTPStatus
+from modules.recon import FETCHERS as RECON_FETCHERS, SourceRateLimited
+
+FETCHERS = {**FEED_FETCHERS, **RECON_FETCHERS}
 from utils.indicators import parse_indicator
 
 PROVIDERS = {
     "threatfeeds": {"name": "Açık Tehdit Listeleri", "types": ("ip", "domain"), "key": None, "interval": 0, "daily": 100000, "ttl": 3600,
                     "category": "Tehdit listesi", "homepage": "https://feodotracker.abuse.ch/",
                     "description": "Feodo Tracker C2, Tor çıkış düğümleri, Emerging Threats, Spamhaus DROP, URLhaus ve oltalama alan adı listelerinde eşleşme."},
+    "otx": {"name": "AlienVault OTX", "types": ("ip", "domain", "hash"), "key": None, "interval": 1, "daily": 1000, "ttl": 3600,
+            "category": "Topluluk istihbaratı", "homepage": "https://otx.alienvault.com/",
+            "description": "Göstergenin geçtiği topluluk istihbarat raporları (pulse), zararlı yazılım aileleri, tehdit aktörleri ve etiketler."},
+    "subdomains": {"name": "Alt alan adları", "types": ("domain",), "key": None, "interval": 2, "daily": 300, "ttl": 86400,
+                   "category": "Saldırı yüzeyi", "homepage": "https://crt.sh/",
+                   "description": "Certificate Transparency (crt.sh, CertSpotter) ve HackerTarget ile pasif alt alan adı keşfi; her ad DNS ile çözülür."},
+    "footprint": {"name": "Web ayak izi", "types": ("domain",), "key": None, "interval": 1, "daily": 1000, "ttl": 86400,
+                  "category": "Popülerlik, geçmiş, e-posta", "homepage": "https://tranco-list.eu/",
+                  "description": "Tranco popülerlik sırası, Wayback Machine ilk/son arşiv tarihi, SPF, DMARC ve DNSSEC durumu."},
+    "dshield": {"name": "SANS ISC DShield", "types": ("ip",), "key": None, "interval": 1, "daily": 1000, "ttl": 3600,
+                "category": "Saldırı sensörleri", "homepage": "https://isc.sans.edu/",
+                "description": "Dünya genelindeki DShield sensörlerine raporlanan saldırılar ve IP'nin tehdit listesi geçmişi."},
+    "ripestat": {"name": "RIPEstat", "types": ("ip",), "key": None, "interval": 1, "daily": 2000, "ttl": 86400,
+                 "category": "Yönlendirme ve konum", "homepage": "https://stat.ripe.net/",
+                 "description": "BGP prefix, ASN sahibi, kayıt otoritesi, abuse iletişimi ve coğrafi konum (RIPE NCC)."},
+    "reverseip": {"name": "Ters IP", "types": ("ip",), "key": None, "interval": 2, "daily": 40, "ttl": 86400,
+                  "category": "Ortak barındırma", "homepage": "https://hackertarget.com/reverse-ip-lookup/",
+                  "description": "Aynı IP adresinde barınan alan adları (HackerTarget, günlük ücretsiz sınır)."},
+    "urlscan": {"name": "urlscan.io", "types": ("ip", "domain"), "key": None, "interval": 2, "daily": 500, "ttl": 3600,
+                "category": "Geçmiş taramalar", "homepage": "https://urlscan.io/",
+                "description": "Göstergeyle ilgili herkese açık sayfa taramaları: sunucu, ülke, sayfa başlığı ve ekran görüntüsü."},
     "greynoise": {"name": "GreyNoise", "types": ("ip",), "key": None, "interval": 2, "daily": 50, "ttl": 21600,
                   "category": "İnternet taraması", "homepage": "https://viz.greynoise.io/",
                   "description": "IP'nin internet genelinde tarama yaparken görülüp görülmediği ve sınıflaması (Community API)."},
@@ -112,6 +136,11 @@ def fetch_keyless(provider, indicator):
         return result(provider, status, message, data=data, source_updated_at=updated)
     except HTTPStatus as exc:
         return http_error(provider, exc.response)
+    except SourceRateLimited:
+        item = result(provider, "rate_limited", "Kaynağın günlük ücretsiz sorgu sınırı doldu. Yarın yeniden deneyin.")
+        item["retry_after"] = 3600
+        item["retry_after_known"] = False
+        return item
     except requests.Timeout:
         return result(provider, "timeout", "Kaynak 20 saniyelik okuma süresi içinde yanıt vermedi.")
     except requests.exceptions.JSONDecodeError:

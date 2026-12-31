@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ClassificationBar, IntelPanel, IntelSnapshot, RadarLog } from './intel';
+import { ClassificationBar, IntelPanel, IntelSnapshot, OpLog } from './intel';
 import {
   Search,
   Sun,
@@ -209,7 +209,11 @@ export default function App() {
             setSelected((previous) => {
               const compatible = config.providers.filter((p) => p.types.includes(v.kind!));
               const kept = previous.filter((id) => compatible.some((p) => p.id === id));
-              return kept.length ? kept : compatible.filter((p) => p.configured).map((p) => p.id);
+              // Tür değiştiyse (ör. IP'den domaine) o türün tüm hazır kaynakları seçilir.
+              const changed = previous.some((id) => !compatible.some((p) => p.id === id));
+              return kept.length && !changed
+                ? kept
+                : compatible.filter((p) => p.configured).map((p) => p.id);
             });
           }
         })
@@ -268,6 +272,29 @@ export default function App() {
       if (job.state === 'error') throw new Error(job.error);
       if (job.state === 'done') return job;
       await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  /** Pivot: bir değeri türüne uygun tüm hazır kaynaklarla yeni araştırma olarak açar. */
+  async function investigate(value: string) {
+    if (activeJob.current || !config) return;
+    try {
+      const check = await api<NonNullable<typeof validation>>(
+        '/validate?value=' + encodeURIComponent(value),
+      );
+      if (!check.valid) {
+        setGlobalError(check.message || 'Bu değer araştırılabilir bir gösterge değil.');
+        return;
+      }
+      const providers = config.providers
+        .filter((p) => p.configured && p.types.includes(check.kind!))
+        .map((p) => p.id);
+      setCurrent(null);
+      setRaw(value);
+      setSelected(providers);
+      window.scrollTo({ top: 0 });
+      await run(value, providers, false);
+    } catch (e) {
+      fail(e);
     }
   }
   async function run(value = raw, providers = selected, skip = force) {
@@ -645,13 +672,7 @@ export default function App() {
                   )}
                 </div>
                 {!running && (
-                  <IntelPanel
-                    intel={intel}
-                    onPick={(ip) => {
-                      setRaw(ip);
-                      void run(ip);
-                    }}
-                  />
+                  <IntelPanel intel={intel} onPick={(value) => void investigate(value)} />
                 )}
               </div>
             )}
@@ -663,7 +684,7 @@ export default function App() {
                     {progress.length} / {jobProviders.length} tamamlandı
                   </span>
                 </div>
-                <RadarLog indicator={raw} providers={jobProviders} progress={progress} />
+                <OpLog indicator={raw} providers={jobProviders} progress={progress} />
                 <EvidenceStrip
                   items={jobProviders.map((p) => ({
                     provider: p,
@@ -700,6 +721,7 @@ export default function App() {
                   )
                 }
                 download={download}
+                onInvestigate={(value) => void investigate(value)}
                 onSave={(r) => {
                   setCurrent(r);
                   setRevision((v) => v + 1);

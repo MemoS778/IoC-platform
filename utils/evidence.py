@@ -1,5 +1,6 @@
 """Kaynak kanıtlarını puan üretmeden, eksik veriyi sıfıra çevirmeden özetle."""
 
+from modules import recon
 from modules.providers import PROVIDERS
 
 REPORT_LABELS = {"complete": "Sorgular tamamlandı", "partial": "Kısmi sonuç", "unavailable": "Veri alınamadı"}
@@ -11,6 +12,8 @@ def source_finding(source):
     if source["status"] != "ok":
         return "Bu kaynaktan veri alınamadı."
     data = source["data"]
+    if source["provider"] in recon.FETCHERS:
+        return recon.finding(source["provider"], data)
     if source["provider"] == "virustotal":
         stats = data.get("stats") or {}
         if stats.get("malicious") == 0 and stats.get("suspicious") == 0:
@@ -45,6 +48,8 @@ def source_finding(source):
         return (f"{len(addresses)} IP adresine çözümleniyor" if addresses else "A/AAAA kaydı yok") + \
             (f" · {len(records.get('NS') or [])} ad sunucusu" if records.get("NS") else "")
     if source["provider"] == "hashlookup":
+        if data.get("known_malicious"):
+            return f"Bilinen zararlı dosya · kaynak: {data['known_malicious']}"
         return (f"Bilinen dosya ({data.get('database') or 'veritabanı bildirilmedi'}); "
                 "bilinen olması zararsız olduğunu kanıtlamaz.")
     if source["provider"] == "abuseipdb":
@@ -94,6 +99,11 @@ def evidence_summary(sources):
         headline.append(f"GreyNoise bu IP'yi bilinen bir iş servisine ait görüyor ({noise.get('name') or 'adı bildirilmedi'}).")
     if young:
         headline.append(f"Alan adı yalnızca {rdap['age_days']} günlük; yeni kayıtlar oltalamada sık kullanılır.")
+    recon_lines, recon_flag = recon.headline(sources)
+    headline.extend(recon_lines)
+    hash_known = next((s["data"] for s in ok if s["provider"] == "hashlookup"), {})
+    if hash_known.get("known_malicious"):
+        headline.append(f"CIRCL bu dosyayı bilinen zararlı olarak işaretliyor ({hash_known['known_malicious']}).")
     if not headline:
         headline.append("Kaynak verileri alındı; zararlılık hakkında yeterli tespit bilgisi yok." if ok else ("Seçili kaynaklarda kayıt bulunamadı." if missing else "Kaynak bulguları alınamadı."))
     if failed:
@@ -104,7 +114,7 @@ def evidence_summary(sources):
     if (positive and abuse.get("totalReports") == 0) or (abuse_positive and vt.get("malicious") == 0 and vt.get("suspicious") == 0):
         differences.append("Kaynak bulguları farklılaşıyor; VirusTotal tespitleri ile AbuseIPDB raporları aynı olguyu ölçmez.")
     actions = []
-    flagged = positive or abuse_positive or bool(feed_hits) or noise_malicious
+    flagged = positive or abuse_positive or bool(feed_hits) or noise_malicious or recon_flag or bool(hash_known.get("known_malicious"))
     if flagged:
         actions.append("Bildirilen bulgular nedeniyle göstergeyi ilgili zaman aralığındaki yerel bağlantı veya dosya kayıtlarıyla eşleştirin.")
     elif ok:
@@ -135,7 +145,9 @@ def source_facts(source):
         if value not in (None, "", [], {}):
             facts.append({"label": label, "value": ", ".join(map(str, value)) if isinstance(value, list) else str(value)})
 
-    if provider == "threatfeeds":
+    if provider in recon.FETCHERS:
+        recon.facts(provider, data, add)
+    elif provider == "threatfeeds":
         for match in data.get("matches") or []:
             add(match["list"], f"{match['category']} · {match['detail']}")
         lists = data.get("lists") or []
@@ -162,6 +174,7 @@ def source_facts(source):
             add(record, values[:6] + ([f"+{len(values) - 6}"] if len(values) > 6 else []))
     elif provider == "hashlookup":
         for label, key in (("Dosya adı", "file_name"), ("Boyut (bayt)", "file_size"), ("Tür", "mimetype"),
+                           ("Bilinen zararlı", "known_malicious"), ("MD5", "md5"), ("SHA1", "sha1"),
                            ("Veritabanı", "database"), ("Güven", "trust"), ("Bilinen üst paket", "known_parents")):
             add(label, data.get(key))
     elif provider == "internetdb":
@@ -195,6 +208,10 @@ def source_tone(source):
     if status != "ok":
         return "unreachable"
     data, provider = source["data"], source["provider"]
+    if provider in recon.FETCHERS:
+        return recon.tone(provider, data)
+    if provider == "hashlookup" and data.get("known_malicious"):
+        return "finding"
     if provider == "virustotal":
         stats = data.get("stats") or {}
         if stats.get("malicious", 0) > 0 or stats.get("suspicious", 0) > 0:

@@ -166,12 +166,12 @@ try {
   );
   await until(
     () =>
-      evaluate(
-        `document.querySelector('[role=tab][aria-selected=true]').textContent==='Kaynak Bulguları'`,
-      ),
+      evaluate(`document.querySelector('[role=tab][aria-selected=true]').textContent==='Keşif'`),
     'keyboard tabs',
   );
-  await evaluate(`document.querySelectorAll('[role=tab]')[2].click()`);
+  await waitText('Ağ ve konum');
+  await waitText('İstihbarat raporları');
+  await evaluate(`document.querySelectorAll('[role=tab]')[3].click()`);
   await waitText('Bağlantı kanıtı');
   await evaluate(
     `document.querySelector('[aria-label="domain: resolver.example"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`,
@@ -243,7 +243,9 @@ try {
   await until(() => evaluate("!!document.querySelector('.result-indicator h1')"), 'hash report');
   const hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   assert.equal(await evaluate("document.querySelector('.result-indicator h1').textContent"), hash);
-  assert(await evaluate("document.querySelectorAll('[role=tab]')[2].disabled"));
+  assert(!(await evaluate("document.querySelectorAll('[role=tab]')[1].disabled")));
+  await click('Keşif', '[role=tab]');
+  await waitText('Dosya kimliği');
   await noOverflow();
   await screenshot('mobile-hash');
   await click('Ham Veri', '[role=tab]');

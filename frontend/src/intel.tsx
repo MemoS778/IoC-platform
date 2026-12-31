@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, Radio } from 'lucide-react';
 import { Source, providerNames, toneNames, toneOf } from './types';
 
 export type FeedState = 'ready' | 'stale' | 'loading' | 'failed';
@@ -13,22 +12,27 @@ export type IntelSnapshot = {
     entries: number | null;
     updated_at: string | null;
   }[];
-  recent_c2: {
-    ip: string;
-    malware?: string | null;
-    port?: number | null;
-    country?: string | null;
-    last_online?: string | null;
-  }[];
+  recent_phishing?: { host: string; url?: string | null }[];
+  top_attackers?: { ip: string; reports: number; targets: number }[];
+  top_attackers_date?: string | null;
 };
 
-const number = new Intl.NumberFormat('tr-TR');
+export const number = new Intl.NumberFormat('tr-TR');
 const stateNames: Record<FeedState, string> = {
   ready: 'Güncel',
   stale: 'Yenileniyor',
   loading: 'İndiriliyor',
   failed: 'Ulaşılamadı',
 };
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "31.12 01:30" biçiminde mutlak UTC zamanı. */
+export function utcShort(value: string | null | undefined) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -39,20 +43,10 @@ function useClock() {
   return now;
 }
 
-export function ago(value: string | null) {
-  if (!value) return '—';
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 1) return 'az önce';
-  if (minutes < 60) return `${minutes} dk önce`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours} sa önce` : `${Math.round(hours / 24)} gün önce`;
-}
-
 /** Sayfanın en üstündeki paylaşım ve durum şeridi. TLP:CLEAR, raporların paylaşım düzeyidir. */
 export function ClassificationBar({ intel }: { intel: IntelSnapshot | null }) {
   const now = useClock();
   const ready = intel?.lists.filter((l) => l.state === 'ready' || l.state === 'stale').length;
-  const pad = (n: number) => String(n).padStart(2, '0');
   const clock = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}`;
   const day = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())}`;
   return (
@@ -60,11 +54,10 @@ export function ClassificationBar({ intel }: { intel: IntelSnapshot | null }) {
       <span className="tlp" title="Traffic Light Protocol: raporlar kısıtlamasız paylaşılabilir">
         TLP:CLEAR
       </span>
-      <span className="classbar-text">Yerel analiz istasyonu · yalnızca 127.0.0.1</span>
+      <span className="classbar-text">Pasif kaynaklar · hedefe doğrudan bağlantı yok</span>
       {intel && (
         <span className="classbar-feeds">
-          <i className={ready === intel.lists.length ? 'pulse' : 'pulse warn'} aria-hidden />
-          {ready}/{intel.lists.length} tehdit listesi aktif
+          {ready}/{intel.lists.length} tehdit listesi yüklü
         </span>
       )}
       <time className="classbar-clock" dateTime={now.toISOString()}>
@@ -74,7 +67,7 @@ export function ClassificationBar({ intel }: { intel: IntelSnapshot | null }) {
   );
 }
 
-/** Başlangıç ekranındaki canlı tehdit görünümü: gerçek liste boyutları ve son C2'ler. */
+/** Başlangıç ekranı: her satır gerçek bir kaynaktan, kaynağı ve zamanıyla. */
 export function IntelPanel({
   intel,
   onPick,
@@ -83,78 +76,101 @@ export function IntelPanel({
   onPick: (indicator: string) => void;
 }) {
   const total = intel?.lists.reduce((sum, l) => sum + (l.entries || 0), 0) || 0;
+  const attackers = intel?.top_attackers || [];
+  const phishing = intel?.recent_phishing || [];
   return (
     <aside className="intel" aria-label="Tehdit görünümü">
-      <header className="intel-head">
-        <h2>
-          <Radio size={15} aria-hidden /> Tehdit görünümü
-        </h2>
-        <span className="intel-live">Canlı</span>
-      </header>
-      <div className="intel-total">
-        <strong>{intel ? number.format(total) : '…'}</strong>
-        <span>izlenen gösterge, açık tehdit listelerinde</span>
-      </div>
-      <ul className="feed-list">
-        {(intel?.lists || []).map((l) => (
-          <li key={l.key} className={'feed state-' + l.state}>
-            <i className="feed-dot" aria-hidden />
-            <span className="feed-name" title={l.category}>
-              {l.name}
-            </span>
-            <span className="feed-count">
-              {l.entries === null ? stateNames[l.state] : number.format(l.entries)}
-            </span>
-            <span className="feed-age">
-              {l.state === 'ready' || l.state === 'stale' ? ago(l.updated_at) : ''}
-            </span>
-          </li>
-        ))}
-        {!intel && <li className="feed state-loading">Listeler okunuyor…</li>}
-      </ul>
-      {intel && intel.recent_c2.length > 0 && (
-        <div className="c2">
-          <h3>Son görülen botnet C2 sunucuları</h3>
-          <table>
+      <section className="intel-block">
+        <header>
+          <h2>Bugün en çok saldıran IP'ler</h2>
+          <a href="https://isc.sans.edu/" target="_blank" rel="noreferrer">
+            SANS ISC DShield{intel?.top_attackers_date ? ` · ${intel.top_attackers_date}` : ''}
+          </a>
+        </header>
+        {attackers.length ? (
+          <table className="intel-table">
             <thead>
               <tr>
                 <th scope="col">IP adresi</th>
-                <th scope="col">Aile</th>
-                <th scope="col">Port</th>
-                <th scope="col">Son görülme</th>
+                <th scope="col" className="num">
+                  Sensör raporu
+                </th>
               </tr>
             </thead>
             <tbody>
-              {intel.recent_c2.slice(0, 6).map((c) => (
-                <tr key={c.ip}>
+              {attackers.slice(0, 8).map((a) => (
+                <tr key={a.ip}>
                   <td>
-                    <button
-                      className="c2-pick"
-                      onClick={() => onPick(c.ip)}
-                      title="Bu göstergeyi araştır"
-                    >
-                      <Crosshair size={12} aria-hidden />
-                      {c.ip}
+                    <button className="pick" onClick={() => onPick(a.ip)} title="Bu IP'yi araştır">
+                      {a.ip}
                     </button>
                   </td>
-                  <td>{c.malware || '—'}</td>
-                  <td>{c.port || '—'}</td>
-                  <td>{c.last_online || '—'}</td>
+                  <td className="num">{number.format(a.reports)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="intel-note">
-            Kaynak: abuse.ch Feodo Tracker. Satıra tıklayınca araştırılır.
-          </p>
-        </div>
+        ) : (
+          <p className="intel-empty">{intel ? 'SANS ISC verisi alınıyor…' : 'Yükleniyor…'}</p>
+        )}
+      </section>
+
+      {phishing.length > 0 && (
+        <section className="intel-block">
+          <header>
+            <h2>Son görülen oltalama adresleri</h2>
+            <a href="https://openphish.com/" target="_blank" rel="noreferrer">
+              OpenPhish
+            </a>
+          </header>
+          <ul className="intel-hosts">
+            {phishing.slice(0, 6).map((p) => (
+              <li key={p.host}>
+                <button className="pick" onClick={() => onPick(p.host)} title={p.url || p.host}>
+                  {p.host}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
+
+      <section className="intel-block">
+        <header>
+          <h2>Yerel tehdit listeleri</h2>
+          <span>{intel ? `${number.format(total)} kayıt` : ''}</span>
+        </header>
+        <table className="intel-table">
+          <thead>
+            <tr>
+              <th scope="col">Liste</th>
+              <th scope="col" className="num">
+                Kayıt
+              </th>
+              <th scope="col" className="num">
+                İndirildi (UTC)
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(intel?.lists || []).map((l) => (
+              <tr key={l.key} className={'state-' + l.state} title={l.category}>
+                <td className="feed-name">{l.name}</td>
+                <td className="num">
+                  {l.entries === null ? stateNames[l.state] : number.format(l.entries)}
+                </td>
+                <td className="num muted">{l.entries === null ? '' : utcShort(l.updated_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </aside>
   );
 }
 
-/** Sorgu sürerken radar ve kaynak kaynak akan operasyon günlüğü. */
-export function RadarLog({
+/** Sorgu sürerken kaynak kaynak akan, zaman damgalı günlük. */
+export function OpLog({
   indicator,
   providers,
   progress,
@@ -167,42 +183,25 @@ export function RadarLog({
   const arrived = useRef<Record<string, Date>>({});
   const time = (d: Date) => d.toISOString().slice(11, 19);
   for (const s of progress) arrived.current[s.provider] ??= new Date();
+  const waiting = providers.filter((p) => !progress.some((s) => s.provider === p));
   return (
-    <div className="radar-log">
-      <div className="radar" aria-hidden>
-        <span className="radar-sweep" />
-        {providers.map((p, i) => {
-          const done = progress.some((s) => s.provider === p);
-          const angle = (i / providers.length) * Math.PI * 2 - Math.PI / 2;
-          return (
-            <span
-              key={p}
-              className={
-                'blip ' + (done ? 'tone-' + toneOf(progress.find((s) => s.provider === p)) : '')
-              }
-              style={{
-                left: `${50 + 34 * Math.cos(angle)}%`,
-                top: `${50 + 34 * Math.sin(angle)}%`,
-              }}
-            />
-          );
-        })}
-      </div>
-      <ol className="oplog" aria-live="polite">
-        <li>
-          <time>{time(started)}</time> Hedef: <code>{indicator}</code>
+    <ol className="oplog" aria-live="polite">
+      <li>
+        <time>{time(started)}</time> Hedef <code>{indicator}</code> · {providers.length} kaynağa
+        paralel sorgu
+      </li>
+      {progress.map((s) => (
+        <li key={s.provider} className={'tone-' + toneOf(s)}>
+          <time>{time(arrived.current[s.provider])}</time>
+          {providerNames[s.provider] || s.provider}: {toneNames[toneOf(s)].toLowerCase()}
+          {s.finding ? ` · ${s.finding}` : ''}
         </li>
-        <li>
-          <time>{time(started)}</time> {providers.length} kaynağa paralel sorgu gönderildi
+      ))}
+      {waiting.length > 0 && (
+        <li className="waiting">
+          Bekleniyor: {waiting.map((p) => providerNames[p] || p).join(', ')}
         </li>
-        {progress.map((s) => (
-          <li key={s.provider} className={'tone-' + toneOf(s)}>
-            <time>{time(arrived.current[s.provider])}</time>{' '}
-            {providerNames[s.provider] || s.provider} → {toneNames[toneOf(s)]}
-          </li>
-        ))}
-        {progress.length < providers.length && <li className="cursor">Yanıtlar bekleniyor</li>}
-      </ol>
-    </div>
+      )}
+    </ol>
   );
 }
