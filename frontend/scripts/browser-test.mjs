@@ -149,6 +149,23 @@ try {
   );
   assert(await evaluate("document.querySelector('.field-error').textContent.length>0"));
   console.log('PASS empty history, example chips and invalid input');
+  await click('Nasıl Kullanılır');
+  await waitText('Tanıtımı dinle');
+  assert.equal(await evaluate("document.querySelectorAll('.guide-steps li').length"), 9);
+  assert(
+    await evaluate(
+      "fetch('/sounds/rehber-0.mp3').then(r=>r.ok&&r.headers.get('content-type').includes('audio'))",
+    ),
+    'narration audio served',
+  );
+  await click('Tanıtımı dinle');
+  await until(
+    () => evaluate("!!document.querySelector('.guide-steps li.now#rehber-0')"),
+    'guide step',
+  );
+  await screenshot('desktop-guide');
+  await click('Gösterge Analizi');
+  console.log('PASS how-to page and narration');
   await input('1.1.1.1');
   await click('Analiz Et');
   await waitText('Kısmi sonuç');

@@ -41,6 +41,8 @@ ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 - Kaynak bazlı sonuç, hata, zaman ve önbellek bilgisi.
 - Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
 - Analist notları, etiketler ve inceleme durumu.
+- **Bulgu sinyali:** canlı sorguda bir kaynak bulgu bildirdiğinde (ör. oltalama, zararlı yazılım veya C2 listesi) bir kez radar sinyali ve “Signal detected” anonsu çalar; üst menüdeki zil düğmesiyle kapatılır.
+- **Nasıl kullanılır:** dokuz adımlık rehber ve çevrimdışı üretilmiş Türkçe sesli tanıtım; anlatılan adım ekranda vurgulanır.
 - **Soruşturma dosyası:** sonuç sekmesiz tek bir dosya olarak okunur; solda sabit bölüm menüsü (bölüm başına ton noktası ve sayı), üstte künye bandı (sekiz temel bilgi) ve karar kutusu, ardından zaman çizelgesi, ağ, raporlar, ilişkiler, kaynak kanıtı tablosu ve analist notu.
 - **Keşif bölümleri:** alt alan adı tablosu (arama, çözümlenen/çözümlenmeyen filtresi, CSV),
   en çok paylaşılan IP'ler, sertifika zaman çizelgesi, dünya haritası, OTX rapor listesi.
@@ -315,3 +317,10 @@ IOC_TEST_BROWSER=/tam/yol/chromium npm --prefix frontend run test:browser
 
 Test Node.js 22+ ve yerel bir Chromium tabanlı tarayıcı kullanır; ek tarayıcı
 paketi indirmez. `IOC_TEST_BROWSER` belirtilmezse `chromium` komutu kullanılır. Test ekran görüntüleri `frontend/test-results/` içindedir.
+
+## Ses kayıtları
+
+`frontend/public/sounds/` altındaki sesler [Piper](https://github.com/rhasspy/piper) ile çevrimdışı üretildi
+(`scripts/guide_audio.py`). Türkçe rehber sesi `tr_TR-dfki-medium` modelinden gelir; modelin veri kümesi
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) lisanslıdır, bu yüzden ticari kullanımdan önce
+ticari lisanslı bir sesle yeniden üretilmelidir. “Signal detected” sesi `en_US-joe-medium` (CC0) modelindendir.

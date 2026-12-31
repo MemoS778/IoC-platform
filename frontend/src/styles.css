@@ -3344,3 +3344,134 @@ pre.record {
     display: none !important;
   }
 }
+
+/* ---------- Nasıl kullanılır ---------- */
+.guide {
+  max-width: 920px;
+}
+.guide-head {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.guide-head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3.4vw, 40px);
+  letter-spacing: -0.02em;
+}
+.guide-head p {
+  max-width: 560px;
+  margin: 0;
+}
+.guide-play {
+  flex: none;
+  min-width: 170px;
+  justify-content: center;
+}
+.guide-progress {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+.guide-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.guide-progress .done {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.guide-progress .now {
+  background: var(--accent);
+}
+.guide-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-steps li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  scroll-margin: 120px;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.guide-steps li.now {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.guide-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  font: 600 13px var(--mono);
+}
+.guide-steps li.now .guide-num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+.guide-steps h2 {
+  margin: 4px 0 4px;
+  font-size: 16.5px;
+}
+.guide-steps p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.guide-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  margin-top: 22px;
+}
+@media (max-width: 640px) {
+  .guide-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Yedi menü öğesi tek satırda kalır */
+.mainnav button {
+  white-space: nowrap;
+}
+@media (max-width: 1500px) {
+  .wordmark-sub {
+    display: none;
+  }
+}
+@media (max-width: 1320px) {
+  .mainnav button {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 1180px) {
+  .command-trigger span,
+  .command-trigger kbd {
+    display: none;
+  }
+  .mainnav button {
+    padding-inline: 7px;
+  }
+}

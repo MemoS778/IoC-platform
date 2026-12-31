@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { ClassificationBar, IntelPanel, IntelSnapshot, OpLog } from './intel';
 import {
   Search,
+  Bell,
+  BellOff,
   Sun,
   Moon,
   Menu,
@@ -24,6 +26,7 @@ import {
   Row,
   Source,
   kindNames,
+  providerNames,
   stamp,
   statusNames,
   toneOf,
@@ -38,10 +41,12 @@ import {
   StripMark,
 } from './components';
 import { Result } from './pages/Result';
+import { playSignal, primeSignal, setSignalEnabled, signalEnabled } from './signal';
 import { SourcesPage } from './pages/SourcesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { HelpPage } from './pages/HelpPage';
 import { BatchPage } from './pages/BatchPage';
-type Page = 'overview' | 'analysis' | 'batch' | 'history' | 'sources' | 'settings';
+type Page = 'overview' | 'analysis' | 'batch' | 'history' | 'sources' | 'settings' | 'help';
 const navigation = [
   { id: 'analysis', label: 'Gösterge Analizi' },
   { id: 'batch', label: 'Toplu Analiz' },
@@ -49,6 +54,7 @@ const navigation = [
   { id: 'overview', label: 'Genel Bakış' },
   { id: 'sources', label: 'Kaynaklar' },
   { id: 'settings', label: 'Ayarlar' },
+  { id: 'help', label: 'Nasıl Kullanılır' },
 ] as const;
 const examples = [
   '1.1.1.1',
@@ -69,7 +75,8 @@ export default function App() {
     [config, setConfig] = useState<Config | null>(null),
     [mobile, setMobile] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('ioc-theme') || 'dark'),
-    [compact, setCompact] = useState(() => localStorage.getItem('ioc-compact') === 'true');
+    [compact, setCompact] = useState(() => localStorage.getItem('ioc-compact') === 'true'),
+    [sound, setSound] = useState(signalEnabled);
   const [toast, setToast] = useState(''),
     [globalError, setGlobalError] = useState(''),
     [command, setCommand] = useState(false),
@@ -298,6 +305,7 @@ export default function App() {
   }
   async function run(value = raw, providers = selected, skip = force) {
     if (activeJob.current) return;
+    primeSignal();
     setTouched(true);
     setGlobalError('');
     if (!value.trim()) {
@@ -333,7 +341,20 @@ export default function App() {
         method: 'POST',
         body: JSON.stringify({ indicator: value, providers, force: skip }),
       });
-      const job = await poll(job_id, (j) => setProgress(j.sources));
+      let signalled = false;
+      const job = await poll(job_id, (j) => {
+        setProgress(j.sources);
+        const hit = !signalled && j.sources.find((s) => toneOf(s) === 'finding');
+        if (hit) {
+          signalled = true;
+          playSignal();
+          notify(
+            'Sinyal tespit edildi: ' +
+              (providerNames[hit.provider] || hit.provider) +
+              ' bulgu bildirdi.',
+          );
+        }
+      });
       if (job?.record) {
         setCurrent(job.record);
         window.scrollTo({ top: 0 });
@@ -462,6 +483,22 @@ export default function App() {
             <Search size={15} />
             <span>Ara</span>
             <kbd>Ctrl K</kbd>
+          </button>
+          <button
+            className="icon-btn"
+            aria-label={sound ? 'Sinyal sesini kapat' : 'Sinyal sesini aç'}
+            aria-pressed={sound}
+            title={sound ? 'Bulgu sinyali açık' : 'Bulgu sinyali kapalı'}
+            onClick={() => {
+              setSignalEnabled(!sound);
+              setSound(!sound);
+              if (!sound) {
+                primeSignal();
+                playSignal();
+              }
+            }}
+          >
+            {sound ? <Bell size={17} /> : <BellOff size={17} />}
           </button>
           <button
             className="icon-btn"
@@ -936,6 +973,7 @@ export default function App() {
             sourceTests={sourceTests}
           />
         )}
+        {page === 'help' && <HelpPage onStart={() => navigate('analysis')} />}
         {page === 'settings' && (
           <SettingsPage
             theme={theme}

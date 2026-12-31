@@ -1,0 +1,47 @@
+[
+  {
+    "title": "IoC Platform nedir?",
+    "text": "Bir IP adresi, alan adı ya da dosya özeti hakkında on beş ücretsiz istihbarat kaynağının ne söylediğini tek bir soruşturma dosyasında toplar. Hedef sisteme hiçbir zaman doğrudan bağlanmaz; yalnızca kamuya açık kaynaklara sorar.",
+    "speech": "Ay o si platforma hoş geldin. Bu platform, bir IP adresi, alan adı ya da dosya özeti hakkında, on beş ücretsiz istihbarat kaynağının ne söylediğini, tek bir soruşturma dosyasında toplar. Hedef sisteme hiçbir zaman doğrudan bağlanmaz. Yalnızca kamuya açık kaynaklara sorar."
+  },
+  {
+    "title": "Göstergeyi yaz",
+    "text": "Gösterge Analizi sayfasındaki kutuya IP adresi, alan adı, MD5, SHA1 veya SHA256 yaz. Raporlardaki example[.]com gibi yazımlar otomatik düzeltilir. Ardından Analiz Et’e bas.",
+    "speech": "Başlamak için, Gösterge Analizi sayfasındaki kutuya araştırmak istediğin göstergeyi yaz. Bu bir IP adresi, alan adı ya da dosya özeti olabilir. Raporlarda geçen, köşeli parantezli yazımlar da otomatik olarak düzeltilir. Ardından, Analiz Et düğmesine bas."
+  },
+  {
+    "title": "Kaynakları seç",
+    "text": "Sorulacak kaynakları listeden seç. On üç kaynak anahtar istemez; VirusTotal ve AbuseIPDB için Kaynaklar sayfasından kendi ücretsiz anahtarını ekleyebilirsin.",
+    "speech": "Sorgulanacak kaynakları, kutunun altındaki listeden seçebilirsin. On üç kaynak, hiçbir anahtar istemez. Virüs Total ve Abyus ay pi di bi için, Kaynaklar sayfasından kendi ücretsiz anahtarını ekleyebilirsin."
+  },
+  {
+    "title": "Canlı akışı izle",
+    "text": "Her kaynağın yanıtı geldiği anda zaman damgasıyla akışa düşer. Bir kaynak bulgu bildirirse, örneğin gösterge bir oltalama ya da zararlı yazılım listesindeyse, “Signal detected” sinyali çalar. Sesi üst menüdeki zil düğmesiyle kapatabilirsin.",
+    "speech": "Sorgu başladığında, her kaynağın yanıtı, geldiği anda zaman damgasıyla akışa düşer. Bir kaynak bulgu bildirirse, örneğin gösterge bir oltalama ya da zararlı yazılım listesindeyse, sinyal sesi çalar. Bu sesi, üst menüdeki zil düğmesiyle kapatabilirsin."
+  },
+  {
+    "title": "Soruşturma dosyasını oku",
+    "text": "En üstte künye bandı ve kaç kaynağın bulgu bildirdiğini gösteren karar kutusu yer alır. Soldaki menüyle zaman çizelgesi, ağ ve konum, istihbarat raporları, ilişkiler ve kaynak kanıtı arasında geç.",
+    "speech": "Sonuç, tek bir soruşturma dosyasıdır. En üstte, künye bandı ve kaç kaynağın bulgu bildirdiğini gösteren karar kutusu yer alır. Soldaki menüyle, zaman çizelgesi, ağ ve konum, istihbarat raporları, ilişkiler ve kaynak kanıtı bölümleri arasında geçebilirsin."
+  },
+  {
+    "title": "Renkleri anla",
+    "text": "Kırmızı: bulgu bildirdi. Sarı: bağlam bildirdi. Yeşil: bulgu bildirmedi. Gri: kayıt yok. Kayıt bulunmaması güvenli olduğu anlamına gelmez; platform birleşik risk puanı üretmez, kararı sen verirsin.",
+    "speech": "Renkler, kaynağın ne dediğini anlatır. Kırmızı bulgu, sarı bağlam, yeşil ise bulgu yok demektir. Gri, kaynağın bu göstergeyi hiç tanımadığını gösterir. Unutma: kayıt bulunmaması, güvenli olduğu anlamına gelmez. Platform birleşik bir risk puanı üretmez. Kararı sen verirsin."
+  },
+  {
+    "title": "Bağlantıları takip et",
+    "text": "İlişki grafiğinde bir düğüme tıkla, bağlantının kanıtını sağda gör. “Bu varlığı araştır” ile o IP ya da alan adı için yeni bir soruşturma aç.",
+    "speech": "İlişki grafiğinde bir düğüme tıkladığında, bağlantının kanıtını sağ tarafta görürsün. Bu varlığı araştır düğmesiyle, o IP adresi ya da alan adı için yeni bir soruşturma açabilirsin."
+  },
+  {
+    "title": "Değerlendir ve dışa aktar",
+    "text": "Dosyanın sonunda inceleme durumunu, etiketleri ve notunu kaydet. Raporu PDF olarak yazdır, STIX 2.1 paketiyle MISP veya OpenCTI’ye aktar ya da JSON ve CSV indir.",
+    "speech": "Dosyanın sonunda, inceleme durumunu, etiketlerini ve notunu kaydet. Raporu pe de ef olarak yazdırabilir, stiks paketi olarak başka istihbarat platformlarına aktarabilir, ya da ceysın ve ce se ve olarak indirebilirsin."
+  },
+  {
+    "title": "Toplu analiz",
+    "text": "Çok sayıda göstergen varsa Toplu Analiz sayfasına hepsini yapıştır. Geçersiz ve tekrar eden satırlar ayıklanır, sonuçlar Analiz Geçmişi’ne kaydedilir.",
+    "speech": "Çok sayıda göstergen varsa, Toplu Analiz sayfasına hepsini birden yapıştır. Geçersiz ve tekrar eden satırlar ayıklanır. Sonuçlar, Analiz Geçmişine kaydedilir. Hepsi bu kadar. İyi soruşturmalar."
+  }
+]
