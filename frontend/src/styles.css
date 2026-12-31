@@ -2450,3 +2450,93 @@ pre.record {
     gap: 2px;
   }
 }
+
+/* Yazdırılabilir rapor (PDF olarak kaydet) */
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+  :root,
+  html[data-theme] {
+    --paper: #fff;
+    --surface: #fff;
+    --surface-2: #f3f5f7;
+    --ink: #0b1218;
+    --ink-2: #2a3641;
+    --muted: #5b6874;
+    --line: #d5dbe0;
+    --line-strong: #aab4bd;
+    --accent: #0b6b72;
+    --finding: #b42318;
+    --context: #8a5a00;
+    --clean: #1d6b4c;
+    color-scheme: light;
+  }
+  body {
+    background: #fff !important;
+    font-size: 11pt;
+  }
+  .classbar,
+  .masthead,
+  .colophon,
+  .result-actions,
+  .result-tabs,
+  .back-link,
+  .review-form,
+  .recon-tools,
+  .graph-hint,
+  .toast,
+  button {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .evidence-strip .seg,
+  .seg[class*='tone-'] {
+    background: #fff !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--line-strong) !important;
+    border-top-width: 3px !important;
+  }
+  .seg.tone-finding {
+    border-top-color: var(--finding) !important;
+  }
+  .seg.tone-context {
+    border-top-color: var(--context) !important;
+  }
+  .seg.tone-clean {
+    border-top-color: var(--clean) !important;
+  }
+  .print-meta {
+    margin-bottom: 14px;
+    color: var(--muted);
+    font-size: 9pt;
+  }
+  .recon,
+  .network-grid,
+  .result-columns {
+    display: block;
+  }
+  .recon-block,
+  .technical-sources section,
+  .scan {
+    break-inside: avoid;
+    margin-bottom: 10px;
+    box-shadow: none;
+  }
+  .recon-block .table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .world-map {
+    max-width: 120mm;
+  }
+  a {
+    color: inherit;
+  }
+}

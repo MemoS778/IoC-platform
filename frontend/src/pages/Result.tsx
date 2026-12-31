@@ -1,5 +1,5 @@
 import { useState, useEffect, FormEvent } from 'react';
-import { ArrowLeft, RefreshCw, Download, Check } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Download, Check, Printer } from 'lucide-react';
 import { api, Analysis, Config, kindNames, stamp, toneOf } from '../types';
 import { Badge, CopyButton, EvidenceStrip, SourceCard } from '../components';
 import { Graph } from '../Graph';
@@ -66,6 +66,19 @@ export function Result({
   onSave: (r: Analysis) => void;
   onInvestigate: (value: string) => void;
 }) {
+  // Yazdırma: bütün özet bölümleri tek sayfada açılır, tarayıcının "PDF olarak kaydet"i kullanılır.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting(false);
+    window.addEventListener('afterprint', done);
+    const t = setTimeout(() => window.print(), 300);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('afterprint', done);
+    };
+  }, [printing]);
+  const show = (name: string) => printing || tab === name;
   const [notes, setNotes] = useState(record.notes),
     [tags, setTags] = useState(record.tags),
     [state, setState] = useState(record.state),
@@ -152,6 +165,9 @@ export function Result({
             >
               <Download size={15} /> STIX 2.1
             </button>
+            <button onClick={() => setPrinting(true)} title="Tarayıcıda PDF olarak kaydedilebilir">
+              <Printer size={15} /> PDF rapor
+            </button>
             <button className="primary" onClick={() => download('json')}>
               <Download size={15} /> JSON indir
             </button>
@@ -226,9 +242,15 @@ export function Result({
         id="result-panel"
         aria-labelledby={'tab-' + tab}
         key={tab}
-        className="tab-content"
+        className={printing ? 'tab-content printing' : 'tab-content'}
       >
-        {tab === 'Genel Bakış' && (
+        {printing && (
+          <p className="print-only print-meta">
+            IoC Platform analiz raporu · kayıt {record.id.slice(0, 8)} · {stamp(record.created_at)}{' '}
+            · Pasif kaynaklardan derlenmiştir; birleşik risk puanı içermez.
+          </p>
+        )}
+        {show('Genel Bakış') && (
           <div className="result-columns">
             <div className="testimonies">
               {sources.map((s) => (
@@ -285,7 +307,7 @@ export function Result({
             </form>
           </div>
         )}
-        {tab === 'Kaynak Bulguları' && (
+        {!printing && tab === 'Kaynak Bulguları' && (
           <div className="technical-sources">
             {sources.map((s) => (
               <section key={s.provider}>
@@ -315,11 +337,11 @@ export function Result({
             ))}
           </div>
         )}
-        {tab === 'Keşif' && reconReady && <Recon record={record} onInvestigate={onInvestigate} />}
-        {tab === 'İlişkiler' && hasGraph && (
+        {show('Keşif') && reconReady && <Recon record={record} onInvestigate={onInvestigate} />}
+        {!printing && tab === 'İlişkiler' && hasGraph && (
           <Graph key={record.id} data={record.relationships} onInvestigate={onInvestigate} />
         )}
-        {tab === 'Ham Veri' && (
+        {!printing && tab === 'Ham Veri' && (
           <section className="raw-panel">
             <div className="section-head">
               <p className="muted">

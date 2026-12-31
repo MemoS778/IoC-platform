@@ -6,7 +6,7 @@ IP, domain ve dosya hash'lerini sorgulayın; kaynak bulgularını karşılaştı
 inceleme notları ekleyin ve analizlerinizi arşivleyin. Veriler SQLite ile
 kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 
-![Başlangıç: soruşturma alanı ve gerçek verili canlı tehdit görünümü](docs/img/baslangic.png)
+![Başlangıç: soruşturma alanı, SANS ISC'nin günün saldırgan IP'leri ve tarihli tehdit listeleri](docs/img/baslangic.png)
 
 ## Özellikler
 
@@ -19,18 +19,33 @@ Kurulumdan hemen sonra, **hiçbir hesap veya anahtar olmadan** gerçek veriyle �
 | **InternetDB** | IP | Açık portlar, host adları, CPE ve olası CVE kayıtları |
 | **RDAP** | IP, alan adı | Ağ sahibi ve aralığı; kayıt kuruluşu, kayıt tarihi ve alan adı yaşı |
 | **DNS** (Cloudflare DoH) | Alan adı | A, AAAA, MX, NS, TXT kayıtları; ilişki grafiğine IP ve sunucu bağlantıları |
-| **CIRCL hashlookup** | Hash | Dosyanın NSRL gibi bilinen dosya veritabanlarında olup olmadığı |
+| **CIRCL hashlookup** | Hash | Dosyanın NSRL gibi bilinen dosya veritabanlarında olup olmadığı; bilinen zararlı kaydı, MD5/SHA1 |
+| **Alt alan adları** | Alan adı | crt.sh + CertSpotter sertifika şeffaflığı ve HackerTarget birleşimi; her ad DNS ile çözülür, sertifika geçmişi yıllara dökülür |
+| **Web ayak izi** | Alan adı | Tranco popülerlik sırası, Wayback Machine ilk/son arşiv, SPF / DMARC / DNSSEC durumu |
+| **AlienVault OTX** | IP, alan adı, hash | Göstergenin geçtiği topluluk istihbarat raporları, zararlı yazılım aileleri ve tehdit aktörleri |
+| **SANS ISC DShield** | IP | Sensör saldırı raporları ve geçmiş tehdit listesi kayıtları |
+| **RIPEstat** | IP | ASN, BGP prefix, abuse iletişimi ve konum (dünya haritasında) |
+| **Ters IP** (HackerTarget) | IP | Aynı IP'de barınan alan adları |
+| **urlscan.io** | IP, alan adı | Herkese açık geçmiş taramalar ve sayfa ekran görüntüleri |
 
 İsteğe bağlı, ücretsiz hesap anahtarıyla:
 
 - **VirusTotal:** IP, domain ve MD5/SHA1/SHA256 için motor tespitleri.
 - **AbuseIPDB:** IP kötüye kullanım raporları.
 
+Tehdit listelerine blocklist.de ve OpenPhish de eklidir. Tüm kaynaklar **pasiftir**: hedefe
+doğrudan bağlanılmaz, yalnızca üçüncü tarafların daha önce topladığı kayıtlar okunur.
+
 Tehdit listeleri uygulama açılırken arka planda indirilir, `data/feeds/` altında saklanır
 ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 - Kaynak bazlı sonuç, hata, zaman ve önbellek bilgisi.
 - Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
 - Analist notları, etiketler ve inceleme durumu.
+- **Keşif sekmesi:** alt alan adı tablosu (arama, çözümlenen/çözümlenmeyen filtresi, CSV),
+  en çok paylaşılan IP'ler, sertifika zaman çizelgesi, dünya haritası, OTX rapor listesi.
+- **Katmanlı ilişki grafiği:** gösterge → doğrudan bağlantılar → DNS çözümlemesi; bir düğümden
+  "Bu varlığı araştır" ile yeni soruşturmaya geçiş (pivot).
+- **PDF rapor:** tarayıcının "PDF olarak kaydet" özelliğiyle beyaz zeminli A4 çıktı.
 - JSON raporu, CSV özeti ve **STIX 2.1** paketi (MISP, OpenCTI gibi platformlara aktarım için).
 - Kaynak bazlı yerel istek sınırlaması ve kalıcı önbellek.
 - `example[.]com` gibi göstergelerin normalizasyonu; Unicode domainlerde IDNA 2008 / geçişsiz UTS #46 ile kimliğin korunması.
@@ -43,15 +58,19 @@ gösterilir. IDS kuralı üretimi bu sürüme dahil değildir.
 
 ## Ekran görüntüleri
 
-Görüntüler gerçek kaynak yanıtlarıyla alınmıştır. Başlangıç ekranındaki **tehdit görünümü**
-indirilen listelerin gerçek kayıt sayılarını, tazeliğini ve Feodo Tracker'da son görülen botnet
-C2 sunucularını gösterir; bir satıra tıklamak o IP'yi araştırır. Üst şeritteki TLP:CLEAR,
-raporların paylaşım düzeyini (Traffic Light Protocol) belirtir.
+Görüntüler 31 Aralık 2026'da gerçek kaynak yanıtlarıyla alınmıştır. Başlangıç ekranı SANS ISC
+DShield'ın o günkü en çok saldıran IP'lerini, OpenPhish'in son oltalama adreslerini ve indirilen
+listelerin kayıt sayısı ile indirme saatini gösterir; bir satıra tıklamak o göstergeyi araştırır.
+Üst şeritteki TLP:CLEAR, raporların paylaşım düzeyini (Traffic Light Protocol) belirtir.
 
-| Botnet C2 IP adresinin gösterge dosyası | Sorgu sırasında radar ve operasyon günlüğü |
+| IP keşfi: ağ, konum ve OTX raporları | Alan adı keşfi: alt alan adları ve e-posta güvenliği |
+|---|---|
+| ![IP keşfi](docs/img/kesif-ip.png) | ![Alan adı keşfi](docs/img/kesif-domain.png) |
+
+| Botnet C2 IP adresinin özeti | Sorgu sırasında zaman damgalı günlük |
 |---|---|
 | ![Sonuç](docs/img/sonuc.png) | ![Sorgu](docs/img/sorgu.png) |
-| **Alan adının DNS ilişkileri** | **Kaynaklar** |
+| **Katmanlı ilişki grafiği (github.com)** | **Kaynaklar** |
 | ![İlişki grafiği](docs/img/iliski-grafigi.png) | ![Kaynaklar sayfası](docs/img/kaynaklar.png) |
 | **Toplu analiz** | **Açık tema** |
 | ![Toplu analiz](docs/img/toplu-analiz.png) | ![Açık tema](docs/img/acik-tema.png) |

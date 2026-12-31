@@ -157,6 +157,12 @@ Renkleri yalnızca kanıt taşır. Koyu tema kalır, ama sakin ve kurumsal olur.
 | 7 | PDF/yazdırılabilir rapor | Orta |
 | 8 | urlscan ekran görüntüleri (sunucu üzerinden aktarılır) | Orta (görsel) |
 
+**Durum (31.12.2026):** 1–4 ve 6–8 tamamlandı. 5'te OTX ve CIRCL ayrıntıları eklendi;
+abuse.ch (MalwareBazaar/ThreatFox) ücretsiz Auth-Key gerektirdiği için bilinçli olarak dışarıda
+bırakıldı. ipinfo yerine anahtarsız RIPEstat (maxmind-geo-lite) kullanıldı. crt.sh ve CertSpotter
+yoğunlukta 502/503 verebildiği için iki kez yeniden denenir; biri düşerse liste kısmi olarak
+işaretlenir.
+
 Kullanım koşulları: OTX, SANS ISC, RIPEstat, crt.sh ve Tranco akademik/kişisel kullanım için
 açıktır. ipinfo ve HackerTarget ücretsiz katmanı sınırlıdır. urlscan aramaları herkese açık
 taramaları gösterir. Ticari kullanımda her biri ayrıca değerlendirilmelidir.
