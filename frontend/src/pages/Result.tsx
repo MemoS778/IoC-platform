@@ -140,7 +140,7 @@ export function Result({
           )}
         </p>
         <div className="result-indicator">
-          <h1>{record.indicator}</h1>
+          <h1 className={record.indicator.length > 40 ? 'long' : undefined}>{record.indicator}</h1>
           <CopyButton value={record.indicator} notify={notify} />
         </div>
         {identity.length > 0 && (

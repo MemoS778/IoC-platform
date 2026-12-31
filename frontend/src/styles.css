@@ -2972,3 +2972,7 @@ pre.record {
     display: none;
   }
 }
+.result-indicator h1.long {
+  font-size: clamp(20px, 2.4vw, 30px);
+  word-break: break-all;
+}

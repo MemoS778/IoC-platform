@@ -43,8 +43,12 @@ ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 - Analist notları, etiketler ve inceleme durumu.
 - **Keşif sekmesi:** alt alan adı tablosu (arama, çözümlenen/çözümlenmeyen filtresi, CSV),
   en çok paylaşılan IP'ler, sertifika zaman çizelgesi, dünya haritası, OTX rapor listesi.
-- **Katmanlı ilişki grafiği:** gösterge → doğrudan bağlantılar → DNS çözümlemesi; bir düğümden
+- **Soruşturma tuvali:** kuvvet yerleşimli varlık ağı (IP, alan adı, ASN, prefix, zararlı yazılım
+  ailesi, tehdit aktörü; her tür kendi renginde), katmanları aç/kapat, yakınlaştır/kaydır/tam ekran,
+  seçilen varlığın hangi kaynaktan ve ne zaman geldiğini gösteren kanıt paneli ve
   "Bu varlığı araştır" ile yeni soruşturmaya geçiş (pivot).
+- **Zaman çizelgesi:** RDAP kaydı, liste girişleri, sertifikalar, arşiv kayıtları, OTX raporları gibi
+  tüm kaynak tarihleri tek eksende; tarih uydurulmaz, yalnızca kaynakta olanlar gösterilir.
 - **PDF rapor:** tarayıcının "PDF olarak kaydet" özelliğiyle beyaz zeminli A4 çıktı.
 - JSON raporu, CSV özeti ve **STIX 2.1** paketi (MISP, OpenCTI gibi platformlara aktarım için).
 - Kaynak bazlı yerel istek sınırlaması ve kalıcı önbellek.
@@ -67,10 +71,10 @@ listelerin kayıt sayısı ile indirme saatini gösterir; bir satıra tıklamak 
 |---|---|
 | ![IP keşfi](docs/img/kesif-ip.png) | ![Alan adı keşfi](docs/img/kesif-domain.png) |
 
-| Botnet C2 IP adresinin özeti | Sorgu sırasında zaman damgalı günlük |
+| Botnet C2 IP: soruşturma tuvali ve zaman çizelgesi | Sorgu sırasında zaman damgalı günlük |
 |---|---|
 | ![Sonuç](docs/img/sonuc.png) | ![Sorgu](docs/img/sorgu.png) |
-| **Katmanlı ilişki grafiği (github.com)** | **Kaynaklar** |
+| **github.com: 100+ varlıklı ağ** | **Kaynaklar** |
 | ![İlişki grafiği](docs/img/iliski-grafigi.png) | ![Kaynaklar sayfası](docs/img/kaynaklar.png) |
 | **Toplu analiz** | **Açık tema** |
 | ![Toplu analiz](docs/img/toplu-analiz.png) | ![Açık tema](docs/img/acik-tema.png) |
