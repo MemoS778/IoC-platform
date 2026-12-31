@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from modules.free_sources import feed_cache
 from modules.providers import PROVIDERS, STATUS_LABELS
 from services.analysis import analyze
 from services.batch import run_batch, split_indicators
@@ -125,6 +126,11 @@ class ReviewInput(BaseModel):
     state: str
     notes: str = Field(max_length=10000)
     tags: str = Field(max_length=300)
+
+
+def intel_snapshot():
+    """Ana ekrandaki tehdit görünümü: listelerin kayıt sayısı, tazeliği ve son C2'ler."""
+    return feed_cache.snapshot()
 
 
 def create_app(database_path=None):
@@ -239,6 +245,10 @@ def create_app(database_path=None):
         exporter, media_type, extension = exporters[format]
         return Response(exporter(record), media_type=media_type,
                         headers={'Content-Disposition': f'attachment; filename="ioc-{record_id[:8]}.{extension}"'})
+
+    @app.get('/api/intel')
+    def intel():
+        return intel_snapshot()
 
     @app.get('/api/backup')
     def backup():

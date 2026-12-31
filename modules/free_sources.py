@@ -208,6 +208,8 @@ def _parse_feodo(text):
     entries = {}
     for item in json.loads(text):
         entries[str(ipaddress.ip_address(item["ip_address"]))] = {
+            "malware": item.get("malware"), "port": item.get("port"), "country": item.get("country"),
+            "last_online": item.get("last_online"), "first_seen": item.get("first_seen"),
             "detail": " · ".join(str(x) for x in (item.get("malware"), f"port {item.get('port')}" if item.get("port") else None,
                                                   f"son çevrimiçi {item['last_online']}" if item.get("last_online") else None) if x)}
     return entries
@@ -274,6 +276,10 @@ def default_feed_dir():
     database = os.environ.get("IOC_DATABASE_PATH")
     base = Path(database).parent if database else Path(__file__).resolve().parents[1] / "data"
     return base / "feeds"
+
+
+def _iso(timestamp):
+    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="seconds")
 
 
 class FeedCache:
@@ -363,6 +369,38 @@ class FeedCache:
         if key in self.loading:
             return {"data": None, "at": time.time(), "ok": False, "loading": True}
         return fresh or {"data": None, "at": time.time(), "ok": False}
+
+    def snapshot(self):
+        """Panel için listelerin anlık durumu; hiçbir zaman indirme beklemez."""
+        lists = []
+        for key, feed in FEEDS.items():
+            with self.lock:
+                cached, loading = self.entries.get(key), key in self.loading
+            if cached is None:
+                cached = self._load_disk(key)
+                if cached:
+                    with self.lock:
+                        self.entries.setdefault(key, cached)
+                elif not loading:
+                    self._start(key)
+                    loading = True
+            ok = bool(cached and cached["ok"])
+            stale = ok and time.time() - cached["at"] >= self.ttl
+            if stale and not loading:
+                self._start(key)
+            lists.append({
+                "key": key, "name": feed["name"], "category": feed["category"], "types": list(feed["types"]),
+                "state": "ready" if ok and not stale else "stale" if ok else "loading" if loading else "failed",
+                "entries": len(cached["data"]) if ok else None,
+                "updated_at": _iso(cached["at"]) if ok else None,
+            })
+        with self.lock:
+            feodo = self.entries.get("feodo")
+        recent = []
+        if feodo and feodo["ok"]:
+            rows = [{"ip": ip, **{k: v for k, v in item.items() if k != "detail"}} for ip, item in feodo["data"].items()]
+            recent = sorted(rows, key=lambda r: r.get("last_online") or r.get("first_seen") or "", reverse=True)[:8]
+        return {"lists": lists, "recent_c2": recent}
 
     def warm(self):
         """Uygulama açılışında tüm listeleri arka planda hazırla."""

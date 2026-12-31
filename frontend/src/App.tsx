@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { ClassificationBar, IntelPanel, IntelSnapshot, RadarLog } from './intel';
 import {
   Search,
   Sun,
@@ -67,7 +68,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('analysis'),
     [config, setConfig] = useState<Config | null>(null),
     [mobile, setMobile] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('ioc-theme') || 'light'),
+  const [theme, setTheme] = useState(() => localStorage.getItem('ioc-theme') || 'dark'),
     [compact, setCompact] = useState(() => localStorage.getItem('ioc-compact') === 'true');
   const [toast, setToast] = useState(''),
     [globalError, setGlobalError] = useState(''),
@@ -102,6 +103,7 @@ export default function App() {
       last24: number;
       flagged_note: string;
     } | null>(null);
+  const [intel, setIntel] = useState<IntelSnapshot | null>(null);
   const [preview, setPreview] = useState<Analysis | null>(null),
     [previewLoading, setPreviewLoading] = useState(false),
     [sourceTests, setSourceTests] = useState<Record<string, Source>>({}),
@@ -245,6 +247,19 @@ export default function App() {
   useEffect(() => {
     api<typeof overview>('/overview').then(setOverview).catch(fail);
   }, [revision]);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api<IntelSnapshot>('/intel')
+        .then((snapshot) => alive && setIntel(snapshot))
+        .catch(() => {}); // Panel isteğe bağlıdır; hata analiz akışını etkilemez.
+    load();
+    const timer = setInterval(load, 30000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
   async function poll(id: string, onProgress: (job: Job) => void) {
     for (;;) {
       const job = await api<Job>('/jobs/' + id);
@@ -373,6 +388,7 @@ export default function App() {
       <a className="skip-link" href="#main">
         İçeriğe geç
       </a>
+      <ClassificationBar intel={intel} />
       <header className="masthead">
         <a
           className="wordmark"
@@ -385,6 +401,7 @@ export default function App() {
         >
           <StripMark />
           <span>IoC Platform</span>
+          <small className="wordmark-sub">Tehdit istihbaratı çalışma alanı</small>
         </a>
         {mobile && (
           <button
@@ -455,174 +472,198 @@ export default function App() {
         {page === 'analysis' && (
           <>
             {!current && (
-              <section className={'probe ' + (running ? 'is-running' : '')}>
-                {!running && <h1 className="probe-title">Neyi araştırıyorsun?</h1>}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void run();
-                  }}
-                >
-                  <label className="sr-only" htmlFor="indicator">
-                    Araştırılacak gösterge
-                  </label>
-                  <div className="query-input">
-                    <input
-                      id="indicator"
-                      ref={queryRef}
-                      value={raw}
-                      maxLength={2048}
-                      disabled={running}
-                      spellCheck={false}
-                      autoComplete="off"
-                      placeholder="IP, alan adı veya dosya hash'i"
-                      onChange={(e) => {
-                        setRaw(e.target.value);
-                        setTouched(false);
-                      }}
-                      onBlur={() => setTouched(true)}
-                      aria-invalid={touched && validation?.valid === false}
-                      aria-describedby="query-help"
-                    />
-                    {validation?.valid && (
-                      <span className="type-badge">
-                        {validation.algorithm || validation.kind?.toUpperCase()}
-                      </span>
+              <div className={running ? 'ops solo' : 'ops'}>
+                <div className="ops-main">
+                  <section className={'probe ' + (running ? 'is-running' : '')}>
+                    {!running && (
+                      <>
+                        <p className="probe-eyebrow">Yeni soruşturma</p>
+                        <h1 className="probe-title">Neyi araştırıyorsun?</h1>
+                      </>
                     )}
-                    <button className="primary" disabled={running || !config} type="submit">
-                      {running ? 'Araştırılıyor…' : 'Analiz Et'}
-                    </button>
-                  </div>
-                  <p
-                    id="query-help"
-                    className={
-                      touched && validation?.valid === false ? 'field-error' : 'query-help'
-                    }
-                  >
-                    {touched && validation?.valid === false
-                      ? validation.message
-                      : validation?.valid && validation.value !== raw
-                        ? `Sorgulanacak değer: ${validation.value}`
-                        : 'IPv4, IPv6, alan adı, MD5, SHA1 veya SHA256. example[.]com gibi etkisizleştirilmiş yazım da olur.'}
-                  </p>
-                </form>
-                <fieldset className="source-picker" disabled={running}>
-                  <legend>
-                    Sorulacak kaynaklar
-                    <button
-                      type="button"
-                      className="text-btn"
-                      aria-expanded={advanced}
-                      onClick={() => setAdvanced((v) => !v)}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void run();
+                      }}
                     >
-                      <SlidersHorizontal size={13} /> Seçenekler
-                    </button>
-                  </legend>
-                  <div className="provider-chips">
-                    {applicable.map((p) => (
-                      <button
-                        type="button"
-                        key={p.id}
-                        aria-pressed={selected.includes(p.id)}
-                        className={'provider-chip ' + (selected.includes(p.id) ? 'selected' : '')}
-                        onClick={() =>
-                          setSelected((s) =>
-                            s.includes(p.id) ? s.filter((id) => id !== p.id) : [...s, p.id],
-                          )
-                        }
-                        title={p.description}
-                      >
-                        <span className="chip-check" aria-hidden>
-                          {selected.includes(p.id) && <Check size={11} strokeWidth={3} />}
-                        </span>
-                        {p.name}
-                        {!p.configured && <span className="key-note">anahtar gerekli</span>}
-                      </button>
-                    ))}
-                  </div>
-                  {advanced && (
-                    <div className="advanced">
-                      <label className="check-label">
-                        <input
-                          type="checkbox"
-                          checked={force}
-                          onChange={(e) => setForce(e.target.checked)}
-                        />
-                        Önbelleği atla ve yeniden sorgula
+                      <label className="sr-only" htmlFor="indicator">
+                        Araştırılacak gösterge
                       </label>
-                      <p className="muted">
-                        Kota sınırları yine uygulanır. Anahtar gerektiren kaynakları Kaynaklar
-                        sayfasından ekleyebilirsin.
-                      </p>
-                    </div>
-                  )}
-                </fieldset>
-                {!running && (
-                  <div className="example-chips">
-                    <span>Örnek:</span>
-                    {examples.map((v, i) => (
-                      <button
-                        key={v}
-                        onClick={() => {
-                          setRaw(v);
-                          setTouched(false);
-                          queryRef.current?.focus();
-                        }}
+                      <div className="query-input">
+                        <span className="prompt" aria-hidden>
+                          ›
+                        </span>
+                        <input
+                          id="indicator"
+                          ref={queryRef}
+                          value={raw}
+                          maxLength={2048}
+                          disabled={running}
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder="IP, alan adı veya dosya hash'i"
+                          onChange={(e) => {
+                            setRaw(e.target.value);
+                            setTouched(false);
+                          }}
+                          onBlur={() => setTouched(true)}
+                          aria-invalid={touched && validation?.valid === false}
+                          aria-describedby="query-help"
+                        />
+                        {validation?.valid && (
+                          <span className="type-badge">
+                            {validation.algorithm || validation.kind?.toUpperCase()}
+                          </span>
+                        )}
+                        <button className="primary" disabled={running || !config} type="submit">
+                          {running ? 'Araştırılıyor…' : 'Analiz Et'}
+                        </button>
+                      </div>
+                      <p
+                        id="query-help"
+                        className={
+                          touched && validation?.valid === false ? 'field-error' : 'query-help'
+                        }
                       >
-                        {i === 2 ? 'SHA256 örneği' : v}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-            {!current && !running && (
-              <section className="recent">
-                <div className="section-head">
-                  <h2>Son araştırmalar</h2>
-                  {rows.length > 0 && (
-                    <button className="text-btn" onClick={() => navigate('history')}>
-                      Tüm geçmiş <ArrowUpRight size={14} />
-                    </button>
+                        {touched && validation?.valid === false
+                          ? validation.message
+                          : validation?.valid && validation.value !== raw
+                            ? `Sorgulanacak değer: ${validation.value}`
+                            : 'IPv4, IPv6, alan adı, MD5, SHA1 veya SHA256. example[.]com gibi etkisizleştirilmiş yazım da olur.'}
+                      </p>
+                    </form>
+                    <fieldset className="source-picker" disabled={running}>
+                      <legend>
+                        Sorulacak kaynaklar
+                        <button
+                          type="button"
+                          className="text-btn"
+                          aria-expanded={advanced}
+                          onClick={() => setAdvanced((v) => !v)}
+                        >
+                          <SlidersHorizontal size={13} /> Seçenekler
+                        </button>
+                      </legend>
+                      <div className="provider-chips">
+                        {applicable.map((p) => (
+                          <button
+                            type="button"
+                            key={p.id}
+                            aria-pressed={selected.includes(p.id)}
+                            className={
+                              'provider-chip ' + (selected.includes(p.id) ? 'selected' : '')
+                            }
+                            onClick={() =>
+                              setSelected((s) =>
+                                s.includes(p.id) ? s.filter((id) => id !== p.id) : [...s, p.id],
+                              )
+                            }
+                            title={p.description}
+                          >
+                            <span className="chip-check" aria-hidden>
+                              {selected.includes(p.id) && <Check size={11} strokeWidth={3} />}
+                            </span>
+                            {p.name}
+                            {!p.configured && <span className="key-note">anahtar gerekli</span>}
+                          </button>
+                        ))}
+                      </div>
+                      {advanced && (
+                        <div className="advanced">
+                          <label className="check-label">
+                            <input
+                              type="checkbox"
+                              checked={force}
+                              onChange={(e) => setForce(e.target.checked)}
+                            />
+                            Önbelleği atla ve yeniden sorgula
+                          </label>
+                          <p className="muted">
+                            Kota sınırları yine uygulanır. Anahtar gerektiren kaynakları Kaynaklar
+                            sayfasından ekleyebilirsin.
+                          </p>
+                        </div>
+                      )}
+                    </fieldset>
+                    {!running && (
+                      <div className="example-chips">
+                        <span>Örnek:</span>
+                        {examples.map((v, i) => (
+                          <button
+                            key={v}
+                            onClick={() => {
+                              setRaw(v);
+                              setTouched(false);
+                              queryRef.current?.focus();
+                            }}
+                          >
+                            {i === 2 ? 'SHA256 örneği' : v}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                  {!running && (
+                    <section className="recent">
+                      <div className="section-head">
+                        <h2>Son araştırmalar</h2>
+                        {rows.length > 0 && (
+                          <button className="text-btn" onClick={() => navigate('history')}>
+                            Tüm geçmiş <ArrowUpRight size={14} />
+                          </button>
+                        )}
+                      </div>
+                      {loading ? (
+                        <div className="skeleton-block">
+                          <i />
+                          <i />
+                          <i />
+                        </div>
+                      ) : rows.length ? (
+                        <ul className="recent-list">
+                          {rows.slice(0, 6).map((r) => (
+                            <li key={r.id}>
+                              <button onClick={() => void openPreview(r.id)}>
+                                <code>{r.indicator}</code>
+                                {r.strip && <EvidenceStrip items={r.strip} mini />}
+                                <small>{stamp(r.created_at)}</small>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <Empty title="İlk araştırman burada başlayacak">
+                          Yukarıya bir gösterge yaz. Sonuçlar ve notların bu bilgisayarda saklanır.
+                        </Empty>
+                      )}
+                      <p className="privacy-note">
+                        <Shield size={13} /> Gösterge yalnızca seçtiğin kaynaklara gönderilir. Dosya
+                        yüklenmez.
+                      </p>
+                    </section>
                   )}
                 </div>
-                {loading ? (
-                  <div className="skeleton-block">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                ) : rows.length ? (
-                  <ul className="recent-list">
-                    {rows.slice(0, 6).map((r) => (
-                      <li key={r.id}>
-                        <button onClick={() => void openPreview(r.id)}>
-                          <code>{r.indicator}</code>
-                          {r.strip && <EvidenceStrip items={r.strip} mini />}
-                          <small>{stamp(r.created_at)}</small>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <Empty title="İlk araştırman burada başlayacak">
-                    Yukarıya bir gösterge yaz. Sonuçlar ve notların bu bilgisayarda saklanır.
-                  </Empty>
+                {!running && (
+                  <IntelPanel
+                    intel={intel}
+                    onPick={(ip) => {
+                      setRaw(ip);
+                      void run(ip);
+                    }}
+                  />
                 )}
-                <p className="privacy-note">
-                  <Shield size={13} /> Gösterge yalnızca seçtiğin kaynaklara gönderilir. Dosya
-                  yüklenmez.
-                </p>
-              </section>
+              </div>
             )}
             {running && (
               <section className="inflight">
                 <div className="section-head">
-                  <h2>Kaynaklar yanıt veriyor</h2>
+                  <h2>Kaynaklar sorgulanıyor</h2>
                   <span className="muted" aria-live="polite">
                     {progress.length} / {jobProviders.length} tamamlandı
                   </span>
                 </div>
+                <RadarLog indicator={raw} providers={jobProviders} progress={progress} />
                 <EvidenceStrip
                   items={jobProviders.map((p) => ({
                     provider: p,

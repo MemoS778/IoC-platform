@@ -28,14 +28,21 @@ Kaynak yeniden denemesi yeni kayıt oluşturur; önceki raporu değiştirmez.
 
 ## Tasarım sistemi
 
-Fikir: her kaynak bir tanıktır; platform hüküm vermez, ifadeleri yan yana koyar.
-İmza öğesi **kanıt şeridi**dir: bulgu (#b4391d), bağlam (#9a6208), bulgu yok (#557465),
-kayıt yok (taralı #a9b4ad) ve ulaşılamadı (kesik çizgili) bölümleri. Renk tek başına anlam
-taşımaz; her bölümde metin etiketi ve desen vardır.
+Fikir: operasyon merkezindeki bir analiz istasyonu. Her kaynak bir tanıktır; platform hüküm
+vermez, ifadeleri yan yana koyar. İmza öğesi **kanıt şeridi**dir: bulgu, bağlam, bulgu yok,
+kayıt yok (taralı) ve ulaşılamadı (kesik çizgili) bölümleri. Renk tek başına anlam taşımaz;
+her bölümde metin etiketi ve desen vardır.
 
-Zemin #eef1ed, yüzey #ffffff, metin #17211d, vurgu petrol #0e6466. Yazı tipleri yerel
-paketlenir: Archivo (değişken genişlik; başlık ve arayüz) ve JetBrains Mono (göstergeler,
-hash'ler, ham veri). Tüm değişkenler `frontend/src/styles.css` başındadır.
+- Üst şerit: TLP:CLEAR paylaşım düzeyi, aktif tehdit listesi sayısı ve canlı UTC saati.
+- Başlangıç: soruşturma alanı ve `/api/intel` ile beslenen tehdit görünümü (liste boyutları,
+  tazelik, son görülen botnet C2'ler).
+- Sorgu sırasında: kaynak sayısı kadar hedefli radar ve zaman damgalı operasyon günlüğü.
+- Sonuç: "gösterge dosyası" çerçevesi, kanıt şeridi, kaynak ifadeleri.
+
+Koyu tema varsayılandır: zemin #0a0f14 (40 px ızgara), yüzey #0f171e, metin #dce6ee, vurgu
+sonar camgöbeği #3cc4cc, bulgu #ff5f4a, bağlam #f0b03c. Açık tema korunur. Yazı tipleri yerel
+paketlenir: Archivo (arayüz) ve JetBrains Mono (göstergeler, kaynak adları, günlük). Azaltılmış
+hareket tercihinde radar ve nabız animasyonları durur.
 
 ## Doğrulama
 

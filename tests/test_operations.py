@@ -68,16 +68,19 @@ class OperationsTests(unittest.TestCase):
         import services.batch
         import web.api
         from services import demo
-        originals = (services.analysis.fetch, web.api.analyze, services.batch.analyze, web.api.server_keys)
+        originals = (services.analysis.fetch, web.api.analyze, services.batch.analyze, web.api.server_keys,
+                     web.api.intel_snapshot)
 
         def restore():
-            (services.analysis.fetch, web.api.analyze, services.batch.analyze, web.api.server_keys) = originals
+            (services.analysis.fetch, web.api.analyze, services.batch.analyze, web.api.server_keys,
+             web.api.intel_snapshot) = originals
         self.addCleanup(restore)
         demo.install()
         with patch('modules.free_sources._get', side_effect=AssertionError('canlı istek')), \
                 patch('requests.get', side_effect=AssertionError('canlı istek')):
             report = web.api.analyze('8.8.8.8', ['threatfeeds', 'rdap'], {}, Database(self.path), persist=False)
         self.assertTrue(report['demo'])
+        self.assertEqual(web.api.intel_snapshot()['recent_c2'][0]['malware'], 'DEMO')
         self.assertTrue(all(s['message'].startswith('DEMO') for s in report['sources']))
         self.assertEqual(len(report['sources']), 2)
 

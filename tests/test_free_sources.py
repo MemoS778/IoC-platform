@@ -196,5 +196,27 @@ class ThreatFeedTests(unittest.TestCase):
         self.assertIn("indirilemedi", message)
 
 
+
+class FeedSnapshotTests(unittest.TestCase):
+    def test_snapshot_reports_counts_and_recent_c2_without_waiting(self):
+        import json as _json
+        from modules.free_sources import FeedCache, FEEDS
+        feodo = _json.dumps([
+            {"ip_address": "203.0.113.5", "malware": "QakBot", "port": 443, "last_online": "2026-12-01"},
+            {"ip_address": "203.0.113.9", "malware": "Emotet", "port": 8080, "last_online": "2026-12-20"},
+        ])
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "feodo.txt").write_text(feodo, encoding="utf-8")
+            started = []
+            cache = FeedCache(directory=directory, downloader=lambda url: started.append(url) or (_ for _ in ()).throw(OSError()))
+            snap = cache.snapshot()
+        states = {row["key"]: row for row in snap["lists"]}
+        self.assertEqual(states["feodo"]["state"], "ready")
+        self.assertEqual(states["feodo"]["entries"], 2)
+        self.assertIn(states["tor"]["state"], ("loading", "failed"))
+        self.assertEqual(len(snap["lists"]), len(FEEDS))
+        self.assertEqual([r["malware"] for r in snap["recent_c2"]], ["Emotet", "QakBot"])
+
+
 if __name__ == "__main__":
     unittest.main()

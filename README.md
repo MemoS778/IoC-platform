@@ -6,7 +6,7 @@ IP, domain ve dosya hash'lerini sorgulayın; kaynak bulgularını karşılaştı
 inceleme notları ekleyin ve analizlerinizi arşivleyin. Veriler SQLite ile
 kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 
-![Gerçek bir botnet C2 IP adresinin analizi: kanıt şeridi ve kaynak ifadeleri](docs/img/sonuc.png)
+![Başlangıç: soruşturma alanı ve gerçek verili canlı tehdit görünümü](docs/img/baslangic.png)
 
 ## Özellikler
 
@@ -43,13 +43,18 @@ gösterilir. IDS kuralı üretimi bu sürüme dahil değildir.
 
 ## Ekran görüntüleri
 
-Görüntüler gerçek kaynak yanıtlarıyla alınmıştır.
+Görüntüler gerçek kaynak yanıtlarıyla alınmıştır. Başlangıç ekranındaki **tehdit görünümü**
+indirilen listelerin gerçek kayıt sayılarını, tazeliğini ve Feodo Tracker'da son görülen botnet
+C2 sunucularını gösterir; bir satıra tıklamak o IP'yi araştırır. Üst şeritteki TLP:CLEAR,
+raporların paylaşım düzeyini (Traffic Light Protocol) belirtir.
 
-| Alan adının DNS ilişkileri | Kaynaklar |
+| Botnet C2 IP adresinin gösterge dosyası | Sorgu sırasında radar ve operasyon günlüğü |
 |---|---|
+| ![Sonuç](docs/img/sonuc.png) | ![Sorgu](docs/img/sorgu.png) |
+| **Alan adının DNS ilişkileri** | **Kaynaklar** |
 | ![İlişki grafiği](docs/img/iliski-grafigi.png) | ![Kaynaklar sayfası](docs/img/kaynaklar.png) |
-| **Toplu analiz** | **Koyu tema** |
-| ![Toplu analiz](docs/img/toplu-analiz.png) | ![Koyu tema](docs/img/koyu-tema.png) |
+| **Toplu analiz** | **Açık tema** |
+| ![Toplu analiz](docs/img/toplu-analiz.png) | ![Açık tema](docs/img/acik-tema.png) |
 
 ## Kurulum
 

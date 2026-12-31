@@ -38,9 +38,22 @@ def fixture_analyze(raw, selected, keys, database, *args, persist=True, **kwargs
     return database.save(report) if persist else report
 
 
+def fixture_intel():
+    lists = [('feodo', 'abuse.ch Feodo Tracker', 'Botnet C2 sunucusu', ['ip'], 5),
+             ('tor', 'Tor Project çıkış düğümleri', 'Tor çıkış düğümü', ['ip'], 1200),
+             ('urlhaus_domains', 'URLhaus zararlı yazılım alan adları', 'Zararlı yazılım dağıtımı', ['domain'], 800)]
+    return {
+        'lists': [{'key': k, 'name': n, 'category': c, 'types': ty, 'state': 'ready', 'entries': e,
+                   'updated_at': '2026-12-14T10:00:00+00:00'} for k, n, c, ty, e in lists],
+        'recent_c2': [{'ip': '198.51.100.23', 'malware': 'DEMO', 'port': 443, 'country': 'ZZ',
+                       'last_online': '2026-12-14', 'first_seen': '2026-12-01 00:00:00'}],
+    }
+
+
 def install():
     """Canlı sağlayıcı çağrılarını kurgusal yanıtlarla değiştirir."""
     services.analysis.fetch = fixture_fetch
     web.api.analyze = fixture_analyze
     services.batch.analyze = fixture_analyze
+    web.api.intel_snapshot = fixture_intel
     web.api.server_keys = lambda: {'virustotal': 'demo-only', 'abuseipdb': 'demo-only'}
