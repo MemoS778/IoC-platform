@@ -16,3 +16,5 @@ frontend/playwright-report/
 
 # Yerel rapor çıktıları (kişisel bilgi içerebilir)
 output/
+
+.superpowers/

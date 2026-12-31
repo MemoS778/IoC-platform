@@ -171,7 +171,6 @@ try {
   );
   await waitText('Ağ ve konum');
   await waitText('İstihbarat raporları');
-  await evaluate(`document.querySelectorAll('[role=tab]')[3].click()`);
   await waitText('Bağlantı kanıtı');
   await evaluate(
     `document.querySelector('[aria-label="domain: resolver.example"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`,

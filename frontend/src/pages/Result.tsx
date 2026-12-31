@@ -2,7 +2,7 @@ import { useState, useEffect, FormEvent } from 'react';
 import { ArrowLeft, RefreshCw, Download, Check, Printer } from 'lucide-react';
 import { api, Analysis, Config, kindNames, stamp, toneOf } from '../types';
 import { Badge, CopyButton, EvidenceStrip, SourceCard } from '../components';
-import { Graph } from '../Graph';
+import { Investigation } from '../Investigation';
 import { Recon, hasRecon } from './Recon';
 import { number } from '../intel';
 
@@ -41,7 +41,7 @@ function profile(record: Analysis): string[] {
   return parts.filter((p): p is string => Boolean(p));
 }
 
-const TABS = ['Genel Bakış', 'Keşif', 'Kaynak Bulguları', 'İlişkiler', 'Ham Veri'] as const;
+const TABS = ['Genel Bakış', 'Keşif', 'Kaynak Bulguları', 'Ham Veri'] as const;
 
 export function Result({
   record,
@@ -110,8 +110,6 @@ export function Result({
   const sources = record.report.sources;
   const strip = sources.map((s) => ({ provider: s.provider, tone: toneOf(s) }));
   const findings = strip.filter((s) => s.tone === 'finding').length;
-  const relationCount = record.relationships.edges.length;
-  const hasGraph = relationCount > 0;
   const reconReady = hasRecon(record);
   const identity = profile(record);
   const lead = findings
@@ -194,6 +192,8 @@ export function Result({
         </div>
       </section>
 
+      {!printing && <Investigation record={record} onInvestigate={onInvestigate} />}
+
       <div className="result-tabs" role="tablist" aria-label="Analiz bölümleri">
         {TABS.map((label) => (
           <button
@@ -221,18 +221,15 @@ export function Result({
               tabs[next].focus();
               tabs[next].click();
             }}
-            disabled={(label === 'İlişkiler' && !hasGraph) || (label === 'Keşif' && !reconReady)}
+            disabled={label === 'Keşif' && !reconReady}
             title={
-              label === 'İlişkiler' && !hasGraph
-                ? 'Kaynaklar ilişki bildirmedi'
-                : label === 'Keşif' && !reconReady
-                  ? 'Keşif kaynakları seçilmedi veya veri dönmedi'
-                  : undefined
+              label === 'Keşif' && !reconReady
+                ? 'Keşif kaynakları seçilmedi veya veri dönmedi'
+                : undefined
             }
             onClick={() => setTab(label)}
           >
             {label}
-            {label === 'İlişkiler' && <span className="count">{relationCount}</span>}
           </button>
         ))}
       </div>
@@ -338,9 +335,6 @@ export function Result({
           </div>
         )}
         {show('Keşif') && reconReady && <Recon record={record} onInvestigate={onInvestigate} />}
-        {!printing && tab === 'İlişkiler' && hasGraph && (
-          <Graph key={record.id} data={record.relationships} onInvestigate={onInvestigate} />
-        )}
         {!printing && tab === 'Ham Veri' && (
           <section className="raw-panel">
             <div className="section-head">
