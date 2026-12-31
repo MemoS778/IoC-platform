@@ -2,6 +2,21 @@ import { useState, useRef } from 'react';
 import { ZoomIn, ZoomOut, Maximize, Network } from 'lucide-react';
 import { GraphData, stamp, providerNames } from './types';
 
+/** Etiketi düğümün merkezden uzak tarafına koyar; komşu etiketler üst üste binmez. */
+function labelPlacement(id: string, p: { x: number; y: number }) {
+  const dx = p.x - 350,
+    dy = p.y - 230;
+  const length = Math.hypot(dx, dy);
+  if (id === 'root' || length < 1) return { textAnchor: 'middle' as const, x: 0, y: 48 };
+  const cos = dx / length;
+  if (cos > 0.4) return { textAnchor: 'start' as const, x: 28, y: 4 };
+  if (cos < -0.4) return { textAnchor: 'end' as const, x: -28, y: 4 };
+  const y = dy < 0 ? -30 : 40;
+  if (cos > 0.08) return { textAnchor: 'start' as const, x: -12, y };
+  if (cos < -0.08) return { textAnchor: 'end' as const, x: 12, y };
+  return { textAnchor: 'middle' as const, x: 0, y };
+}
+
 export function Graph({ data }: { data: GraphData }) {
   const [selected, setSelected] = useState('root');
   const [zoom, setZoom] = useState(1);
@@ -13,8 +28,8 @@ export function Graph({ data }: { data: GraphData }) {
         i === 0
           ? { x: 350, y: 230 }
           : {
-              x: 350 + 220 * Math.cos(((i - 1) * Math.PI * 2) / Math.max(1, data.nodes.length - 1)),
-              y: 230 + 160 * Math.sin(((i - 1) * Math.PI * 2) / Math.max(1, data.nodes.length - 1)),
+              x: 350 + 160 * Math.cos(((i - 1) * Math.PI * 2) / Math.max(1, data.nodes.length - 1)),
+              y: 230 + 165 * Math.sin(((i - 1) * Math.PI * 2) / Math.max(1, data.nodes.length - 1)),
             },
       ]),
     );
@@ -119,8 +134,8 @@ export function Graph({ data }: { data: GraphData }) {
                 <text textAnchor="middle" y="5" className="node-kind">
                   {n.kind.toUpperCase()}
                 </text>
-                <text textAnchor="middle" y="48">
-                  {n.value.length > 26 ? n.value.slice(0, 23) + '…' : n.value}
+                <text className="node-label" {...labelPlacement(n.id, positions[n.id])}>
+                  {n.value.length > 20 ? n.value.slice(0, 19) + '…' : n.value}
                 </text>
               </g>
             ))}

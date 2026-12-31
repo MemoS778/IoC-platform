@@ -8,6 +8,7 @@ from urllib.parse import quote
 import json
 import os
 import sqlite3
+import tempfile
 import time
 import tomllib
 import uuid
@@ -238,6 +239,17 @@ def create_app(database_path=None):
         exporter, media_type, extension = exporters[format]
         return Response(exporter(record), media_type=media_type,
                         headers={'Content-Disposition': f'attachment; filename="ioc-{record_id[:8]}.{extension}"'})
+
+    @app.get('/api/backup')
+    def backup():
+        """Arşivin tamamını tek SQLite dosyası olarak indirir."""
+        with tempfile.TemporaryDirectory(prefix='ioc-backup-') as directory:
+            target = Path(directory) / 'backup.db'
+            db.backup(target)
+            content = target.read_bytes()
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')
+        return Response(content, media_type='application/vnd.sqlite3',
+                        headers={'Content-Disposition': f'attachment; filename="ioc-yedek-{stamp}.db"'})
 
     def start(body, persist):
         validation = validate(body.indicator)

@@ -12,6 +12,29 @@ import uuid
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "workspace.db"
 STATES = ("Yeni", "İnceleniyor", "Tamamlandı")
 
+# Şema geçişleri sırayla, bir kez uygulanır; sürüm PRAGMA user_version'da tutulur.
+# Yeni bir değişiklik listeye eklenir, mevcut adımlar asla değiştirilmez.
+MIGRATIONS = (
+    """
+    CREATE TABLE IF NOT EXISTS analyses (
+        id TEXT PRIMARY KEY, indicator TEXT NOT NULL,
+        kind TEXT NOT NULL, created_at TEXT NOT NULL,
+        report TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Yeni',
+        notes TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS analysis_time ON analyses(created_at DESC);
+    CREATE TABLE IF NOT EXISTS cache (
+        cache_key TEXT PRIMARY KEY, result TEXT NOT NULL, expires REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS rate_limits (
+        identity TEXT PRIMARY KEY, next_at REAL NOT NULL,
+        day TEXT NOT NULL, used INTEGER NOT NULL
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS analysis_indicator ON analyses(indicator);",
+)
+SCHEMA_VERSION = len(MIGRATIONS)
+
 
 def search_text(value):
     """Aramada I/İ/ı/i eşdeğerdir; özgün veriler değiştirilmez."""
@@ -22,23 +45,28 @@ class Database:
     def __init__(self, path=DEFAULT_PATH):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.migrate()
+
+    def migrate(self):
+        """Eksik şema adımlarını uygular; daha yeni bir uygulamanın veritabanını reddeder."""
         with self.connect() as connection:
-            connection.executescript("""
-                CREATE TABLE IF NOT EXISTS analyses (
-                    id TEXT PRIMARY KEY, indicator TEXT NOT NULL,
-                    kind TEXT NOT NULL, created_at TEXT NOT NULL,
-                    report TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Yeni',
-                    notes TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT ''
-                );
-                CREATE INDEX IF NOT EXISTS analysis_time ON analyses(created_at DESC);
-                CREATE TABLE IF NOT EXISTS cache (
-                    cache_key TEXT PRIMARY KEY, result TEXT NOT NULL, expires REAL NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS rate_limits (
-                    identity TEXT PRIMARY KEY, next_at REAL NOT NULL,
-                    day TEXT NOT NULL, used INTEGER NOT NULL
-                );
-            """)
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version > SCHEMA_VERSION:
+                raise RuntimeError(
+                    f"Veritabanı şeması ({version}) bu sürümden yeni ({SCHEMA_VERSION}); "
+                    "uygulamayı güncelleyin.")
+            for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
+                connection.executescript(script)
+                connection.execute(f"PRAGMA user_version = {number}")
+
+    def backup(self, target):
+        """Çalışırken tutarlı bir kopya alır (SQLite çevrimiçi yedekleme API'si)."""
+        with self.connect() as source:
+            destination = sqlite3.connect(target)
+            try:
+                source.backup(destination)
+            finally:
+                destination.close()
 
     @contextmanager
     def connect(self):

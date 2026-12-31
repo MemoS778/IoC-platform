@@ -6,6 +6,8 @@ IP, domain ve dosya hash'lerini sorgulayın; kaynak bulgularını karşılaştı
 inceleme notları ekleyin ve analizlerinizi arşivleyin. Veriler SQLite ile
 kendi bilgisayarınızda saklanır. Ayrı veritabanı sunucusu gerekmez.
 
+![Gerçek bir botnet C2 IP adresinin analizi: kanıt şeridi ve kaynak ifadeleri](docs/img/sonuc.png)
+
 ## Özellikler
 
 Kurulumdan hemen sonra, **hiçbir hesap veya anahtar olmadan** gerçek veriyle çalışır:
@@ -39,6 +41,16 @@ ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 Birleşik risk skoru hesaplanmaz; kaynakların tespit ve itibar verileri ayrı
 gösterilir. IDS kuralı üretimi bu sürüme dahil değildir.
 
+## Ekran görüntüleri
+
+Görüntüler gerçek kaynak yanıtlarıyla alınmıştır.
+
+| Alan adının DNS ilişkileri | Kaynaklar |
+|---|---|
+| ![İlişki grafiği](docs/img/iliski-grafigi.png) | ![Kaynaklar sayfası](docs/img/kaynaklar.png) |
+| **Toplu analiz** | **Koyu tema** |
+| ![Toplu analiz](docs/img/toplu-analiz.png) | ![Koyu tema](docs/img/koyu-tema.png) |
+
 ## Kurulum
 
 Python 3.11 veya üzeri ve Node.js 22.16+ gerekir. GitHub'dan ZIP indirip çıkarın veya depoyu klonlayın:
@@ -61,6 +73,17 @@ volume'unda saklanır. API anahtarları için komutu çalıştırmadan önce
 `VIRUSTOTAL_API_KEY` / `ABUSEIPDB_API_KEY` ortam değişkenlerini tanımlayın.
 Port yalnızca `127.0.0.1` üzerinde açılır; uygulamada kimlik doğrulama olmadığı için
 ağa açmayın.
+
+### İnternetsiz demo modu
+
+Sunum veya internet olmayan bir ortam için:
+
+```bash
+python run.py --demo
+```
+
+Hiçbir kaynağa istek atılmaz; yanıtlar ekranda **DEMO** olarak işaretlenen kurgusal
+verilerdir ve geçici bir veritabanına yazılır. Gerçek arşiv açılmaz, değişmez.
 
 ### Windows — PowerShell
 
@@ -147,7 +170,7 @@ raporlara koymayın. `.env` dosyası otomatik okunmaz.
    Satıra tıklamak hızlı incelemeyi, **Tam raporu aç** ayrıntıları açar.
 
 `Ctrl+K` / `⌘K` hızlı erişimi açar. Ayarlar sayfasında tema ve tablo yoğunluğu
-seçilebilir. Mobilde sol menü çekmeceye dönüşür; geniş tablolar kendi içinde kaydırılır.
+seçilebilir. Mobilde üst menü yan panele dönüşür; geniş tablolar kendi içinde kaydırılır.
 İşletim sisteminin azaltılmış hareket tercihi uygulanır.
 
 Hash sorgusu mevcut raporu getirir; dosya yüklemez veya yeni tarama başlatmaz.
@@ -156,11 +179,34 @@ ziyaret edilebilir bağlantılar olarak gösterilmez; rapor bağlantıları sağ
 
 ## Mimari ve veri doğruluğu
 
+```mermaid
+flowchart LR
+    U[Analist<br/>tarayıcı] -->|HTTP, yalnızca 127.0.0.1| API[FastAPI<br/>web/api.py]
+    API --> V[Gösterge doğrulama<br/>utils/indicators.py]
+    API --> A[Analiz servisi<br/>services/analysis.py]
+    A --> Q[Kota + önbellek<br/>storage/database.py]
+    A --> P[Sağlayıcılar<br/>modules/providers.py]
+    P --> F[Anahtarsız kaynaklar<br/>modules/free_sources.py]
+    F --> FL[(Tehdit listesi<br/>disk önbelleği)]
+    F --> EXT1[RDAP · DNS · GreyNoise<br/>CIRCL · InternetDB]
+    P --> EXT2[VirusTotal · AbuseIPDB<br/>isteğe bağlı anahtar]
+    A --> E[Kanıt dili<br/>utils/evidence.py]
+    Q --> DB[(SQLite<br/>data/workspace.db)]
+    API --> X[JSON · CSV · STIX 2.1]
+```
+
+Bir sorgu şu sırayla ilerler: gösterge doğrulanır ve normalleştirilir → seçilen her kaynak
+için önce önbellek, sonra yerel kota kontrol edilir → kaynaklar paralel sorgulanır ve her
+sonuç hazır oldukça arayüze iletilir → `utils/evidence.py` her kaynağın ifadesini
+(bulgu, bağlam, temiz, kayıt yok, ulaşılamadı) ayrı ayrı üretir → rapor SQLite'a yazılır.
+
+
 - `frontend/src`: React + TypeScript; tekrar kullanılan bileşenler ve ortak CSS tasarım değişkenleri.
 - `web/api.py`: FastAPI; doğrulama, kaynak yapılandırma durumu, arka plan sorguları,
   gerçek kaynak ilerlemesi, geçmiş, inceleme notları ve rapor dışa aktarımı.
 - `services/analysis.py`, `modules/providers.py`, `storage/database.py`: mevcut doğrulama,
-  sağlayıcı çağrıları, kota, önbellek ve SQLite modeli korunur. Şema değişikliği yoktur.
+  sağlayıcı çağrıları, kota, önbellek ve SQLite modeli. Şema sürümü `PRAGMA user_version`
+  ile tutulur; eksik geçiş adımları açılışta sırayla uygulanır, daha yeni bir şema reddedilir.
 - Yeni bağımlılıklar `requirements-web.txt` ve `frontend/package-lock.json` içinde tanımlıdır.
 - API ve derlenmiş arayüz aynı yerel sunucudan sunulur. Anahtarlar sunucuda kalır.
 - Genel Bakış sayıları tüm yerel arşive dayanır; kaynak bulgusu sayısı platformun
@@ -178,7 +224,8 @@ Geliştirme için bir terminalde `python run.py`, diğerinde `npm --prefix front
 
 - Analizler, notlar, kaynak önbelleği ve yerel sayaçlar `data/workspace.db` içinde saklanır.
 - Farklı konum için `IOC_DATABASE_PATH` ortam değişkenini kullanın.
-- Yedekleme için uygulamayı durdurup veritabanı dosyasını kopyalayın.
+- **Ayarlar → Yedeği indir**, uygulama çalışırken arşivin tutarlı bir kopyasını indirir
+  (SQLite çevrimiçi yedekleme). Geri yüklemek için dosyayı `data/workspace.db` yerine koyun.
 - Başarılı sorgu önbelleği bir saat, bulunamayan kayıt önbelleği beş dakikadır.
 - **Önbelleği atla** yeni istek gönderir; kota kontrolünü devre dışı bırakmaz.
 - Kaynak testleri normal analiz sayısını ve açık inceleme sayısını artırmaz.
@@ -222,6 +269,10 @@ VirusTotal Public API ve InternetDB'nin ücretsiz kullanımı ticari kullanım i
 npm --prefix frontend test
 npm --prefix frontend run build
 ```
+
+Mevcut kapsam: 66 Python testi (doğrulama, kaynak ayrıştırma, kota, önbellek, API, şema
+geçişi, yedekleme, STIX, toplu analiz), 9 React bileşen testi ve 4 uçtan uca tarayıcı
+senaryosu. GitHub Actions her gönderimde Python 3.11/3.13, frontend ve Docker derlemesini çalıştırır.
 
 Windows'ta `.venv/bin/python` yerine `.\.venv\Scripts\python.exe` kullanın.
 Testler ayrı geçici veritabanları ve taklit API yanıtları kullanır; gerçek anahtar gerekmez.

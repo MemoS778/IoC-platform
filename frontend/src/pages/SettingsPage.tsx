@@ -1,4 +1,4 @@
-import { Sun, Moon, Shield, Activity } from 'lucide-react';
+import { Sun, Moon, Activity, Download } from 'lucide-react';
 
 export function SettingsPage({
   theme,
@@ -60,11 +60,14 @@ export function SettingsPage({
           <div>
             <h3>Veri saklama</h3>
             <p>
-              Mevcut SQLite arşivi kullanılır. Yedeklemek için uygulamayı durdurup veritabanı
-              dosyasını kopyalayın.
+              Analizler bu bilgisayardaki SQLite arşivinde saklanır. Yedek, uygulama çalışırken
+              tutarlı bir kopya olarak alınır; geri yüklemek için dosyayı{' '}
+              <code>data/workspace.db</code> yerine koyun.
             </p>
           </div>
-          <Shield size={20} />
+          <a className="button" href="/api/backup" download>
+            <Download size={15} /> Yedeği indir
+          </a>
         </div>
       </section>
     </>

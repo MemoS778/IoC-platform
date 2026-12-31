@@ -6,16 +6,17 @@ sunar. Önceki Streamlit arayüzü kaldırılmıştır (Git geçmişinde durur).
 
 ## Uygulananlar
 
-- Daraltılabilir navigasyon; mobil çekmece, odak yönetimi, Ctrl/⌘K hızlı erişimi.
+- Üst menü; mobilde sağdan açılan panel, odak yönetimi, Ctrl/⌘K hızlı erişimi.
 - Sorgu odaklı başlangıç, sunucuyla tür algılama, kaynak seçimi ve gelişmiş seçenekler.
 - Gerçek kaynak tamamlanma durumları; bekleme, hata, eksik anahtar ve kısmi sonuç ayrımı.
-- Kaynak kapsamı, gerekçe, sonraki adım, teknik ayrıntı ve ham veri sekmeleri.
-- InternetDB host adları ve AbuseIPDB domain alanlarına dayanan sürüklenebilir,
+- Kanıt şeridi: her kaynak tek bölüm; sonuç, geçmiş, hızlı inceleme ve canlı sorguda aynı dil.
+- Kaynak ifadeleri: her kaynağın bulgusu, kaynağa özgü bilgileri ve zamanları.
+- DNS kayıtları, InternetDB host adları ve AbuseIPDB domain alanlarına dayanan sürüklenebilir,
   yakınlaştırılabilir ilişki grafiği; kanıt paneli ve klavyeyle seçim.
 - Gerçek arşiv özetleri, filtreli/sıralı geçmiş tablosu, hızlı inceleme paneli.
-- Not, etiket ve inceleme durumu kaydı; JSON/CSV indirme ve tam gösterge kopyalama.
+- Not, etiket ve inceleme durumu kaydı; JSON/CSV/STIX 2.1 indirme, toplu analiz, yedek indirme.
 - Kaynak yapılandırma bilgisi ve test işlemi. Anahtarlar sunucuda kalır.
-- Koyu/açık tema, kompakt tablo tercihi, azaltılmış hareket desteği.
+- Açık (varsayılan) / koyu tema, kompakt tablo tercihi, azaltılmış hareket desteği.
 
 ## Korunan sınırlar
 
@@ -27,16 +28,20 @@ Kaynak yeniden denemesi yeni kayıt oluşturur; önceki raporu değiştirmez.
 
 ## Tasarım sistemi
 
-`frontend/src/styles.css` ortak renk, tipografi, yüzey, aralık ve hareket
-kurallarını içerir. Ana zemin #090E1A, panel #111A2B, yükseltilmiş yüzey #172238;
-vurgu #4F8CFF ve #22D3EE. Inter yerel paketlenir; göstergeler monospace kullanır.
-Kontroller 160 ms, içerik 220 ms, çekmece 240 ms geçiş kullanır. Risk ve sorgu
-durumları metin/ikonla da açıklanır. Mobilde tablolar kendi içinde kaydırılır.
+Fikir: her kaynak bir tanıktır; platform hüküm vermez, ifadeleri yan yana koyar.
+İmza öğesi **kanıt şeridi**dir: bulgu (#b4391d), bağlam (#9a6208), bulgu yok (#557465),
+kayıt yok (taralı #a9b4ad) ve ulaşılamadı (kesik çizgili) bölümleri. Renk tek başına anlam
+taşımaz; her bölümde metin etiketi ve desen vardır.
+
+Zemin #eef1ed, yüzey #ffffff, metin #17211d, vurgu petrol #0e6466. Yazı tipleri yerel
+paketlenir: Archivo (değişken genişlik; başlık ve arayüz) ve JetBrains Mono (göstergeler,
+hash'ler, ham veri). Tüm değişkenler `frontend/src/styles.css` başındadır.
 
 ## Doğrulama
 
-- 47 Python testi: mevcut servisler, doğrulama, arşiv, kota, önbellek ve yeni API.
-- 4 React bileşen testi: kısmi sonuç, bekleme, hash kopyalama, grafik klavye seçimi.
+- 66 Python testi: servisler, doğrulama, arşiv, kota, önbellek, API, anahtarsız kaynaklar,
+  şema geçişi, yedekleme, STIX ve toplu analiz.
+- 9 React bileşen ve sayfa testi.
 - Tarayıcı kabul testi: boş geçmiş; örneklerin yalnızca alanı doldurması; geçersiz
   giriş; geçerli sorgu; sağlayıcı zaman aşımıyla kısmi sonuç; ilişki grafiği;
   not kalıcılığı; hızlı inceleme; 390 px mobil navigasyon; 64 karakter hash;

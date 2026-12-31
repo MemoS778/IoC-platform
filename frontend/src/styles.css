@@ -1214,6 +1214,12 @@ kbd {
   fill: var(--ink);
   font: 500 12px var(--mono);
 }
+.graph-node .node-label {
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
 .graph-node .node-kind {
   font: 700 9.5px var(--sans);
   font-stretch: 75%;
