@@ -187,8 +187,8 @@ export function OpLog({
   return (
     <ol className="oplog" aria-live="polite">
       <li>
-        <time>{time(started)}</time> Hedef <code>{indicator}</code> · {providers.length} kaynağa
-        paralel sorgu
+        <time>{time(started)}</time> Hedef <code>{indicator}</code> · {providers.length} kaynak
+        sırayla sorgulanıyor
       </li>
       {progress.map((s) => (
         <li key={s.provider} className={'tone-' + toneOf(s)}>

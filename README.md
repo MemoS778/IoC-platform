@@ -225,7 +225,7 @@ flowchart LR
 ```
 
 Bir sorgu şu sırayla ilerler: gösterge doğrulanır ve normalleştirilir → seçilen her kaynak
-için önce önbellek, sonra yerel kota kontrol edilir → kaynaklar paralel sorgulanır ve her
+için önce önbellek, sonra yerel kota kontrol edilir → kaynaklar arka plan işinde sırayla sorgulanır ve her
 sonuç hazır oldukça arayüze iletilir → `utils/evidence.py` her kaynağın ifadesini
 (bulgu, bağlam, temiz, kayıt yok, ulaşılamadı) ayrı ayrı üretir → rapor SQLite'a yazılır.
 
