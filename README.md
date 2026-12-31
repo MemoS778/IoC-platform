@@ -1,5 +1,7 @@
 # IoC Platform
 
+![IoC Platform](docs/brand/ioc-platform-kapak.png)
+
 **Intelligence Workspace — React + TypeScript arayüzü ve Python analiz servisi.**
 
 IP, domain ve dosya hash'lerini sorgulayın; kaynak bulgularını karşılaştırın,
@@ -42,7 +44,7 @@ ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 - Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
 - Analist notları, etiketler ve inceleme durumu.
 - **Bulgu sinyali:** canlı sorguda bir kaynak bulgu bildirdiğinde (ör. oltalama, zararlı yazılım veya C2 listesi) bir kez radar sinyali ve “Signal detected” anonsu çalar; üst menüdeki zil düğmesiyle kapatılır.
-- **Nasıl kullanılır:** dokuz adımlık rehber ve çevrimdışı üretilmiş Türkçe sesli tanıtım; anlatılan adım ekranda vurgulanır.
+- **Nasıl kullanılır:** gerçek ekranlar ve gerçek göstergelerle hazırlanmış, Türkçe seslendirmeli 1 dakika 40 saniyelik tanıtım videosu (altyazılı).
 - **Soruşturma dosyası:** sonuç sekmesiz tek bir dosya olarak okunur; solda sabit bölüm menüsü (bölüm başına ton noktası ve sayı), üstte künye bandı (sekiz temel bilgi) ve karar kutusu, ardından zaman çizelgesi, ağ, raporlar, ilişkiler, kaynak kanıtı tablosu ve analist notu.
 - **Keşif bölümleri:** alt alan adı tablosu (arama, çözümlenen/çözümlenmeyen filtresi, CSV),
   en çok paylaşılan IP'ler, sertifika zaman çizelgesi, dünya haritası, OTX rapor listesi.
@@ -318,9 +320,11 @@ IOC_TEST_BROWSER=/tam/yol/chromium npm --prefix frontend run test:browser
 Test Node.js 22+ ve yerel bir Chromium tabanlı tarayıcı kullanır; ek tarayıcı
 paketi indirmez. `IOC_TEST_BROWSER` belirtilmezse `chromium` komutu kullanılır. Test ekran görüntüleri `frontend/test-results/` içindedir.
 
-## Ses kayıtları
+## Tanıtım videosu, logo ve ses kayıtları
 
-`frontend/public/sounds/` altındaki sesler [Piper](https://github.com/rhasspy/piper) ile çevrimdışı üretildi
-(`scripts/guide_audio.py`). Türkçe rehber sesi `tr_TR-dfki-medium` modelinden gelir; modelin veri kümesi
+`frontend/public/video/` altındaki tanıtım videosu ve `docs/brand/` altındaki logo ile kapak görselleri
+`scripts/tanitim/` betikleriyle üretilir (ayrıntı orada). Seslendirme [Piper](https://github.com/rhasspy/piper) ile
+çevrimdışı yapıldı. Türkçe ses `tr_TR-dfki-medium` modelinden gelir; modelin veri kümesi
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) lisanslıdır, bu yüzden ticari kullanımdan önce
 ticari lisanslı bir sesle yeniden üretilmelidir. “Signal detected” sesi `en_US-joe-medium` (CC0) modelindendir.
+Videodaki müzik betikte sentezlenir; dışarıdan alınmış ses yoktur.

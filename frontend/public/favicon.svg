@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="IoC Platform">
+  <rect width="64" height="64" rx="14" fill="#0a0f14"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#22323c" stroke-width="1.5"/>
+  <rect x="12" y="15" width="6" height="34" rx="2" fill="#ff5f4a"/>
+  <rect x="21.5" y="15" width="6" height="34" rx="2" fill="#f0b03c"/>
+  <rect x="31" y="15" width="6" height="34" rx="2" fill="#3fbf8a"/>
+  <rect x="40.5" y="15" width="6" height="34" rx="2" fill="#4a5a63"/>
+  <rect x="50.75" y="16" width="4.5" height="32" rx="2" fill="none" stroke="#7f969c" stroke-width="1.5" stroke-dasharray="3 2.4"/>
+</svg>

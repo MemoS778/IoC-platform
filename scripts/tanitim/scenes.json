@@ -1,0 +1,180 @@
+[
+ {
+  "id": "intro",
+  "img": "banner",
+  "title": "",
+  "sub": "",
+  "speech": "Ay o si platform. Bir tehdit göstergesini, on beş ücretsiz istihbarat kaynağına soran ve cevapları, kanıtıyla, tek bir soruşturma dosyasında toplayan çalışma alanı.",
+  "caption": "IoC Platform. Bir tehdit göstergesini on beş ücretsiz istihbarat kaynağına soran ve cevapları kanıtıyla tek bir soruşturma dosyasında toplayan çalışma alanı."
+ },
+ {
+  "id": "start",
+  "img": "start",
+  "from": [
+   0,
+   0,
+   1920
+  ],
+  "to": [
+   110,
+   60,
+   1250
+  ],
+  "title": "Göstergeyi yaz",
+  "sub": "IP adresi, alan adı veya dosya hash’i",
+  "speech": "Bir IP adresi, alan adı ya da dosya özeti yaz. Kaynaklar, hedefe tek bir paket göndermeden, pasif olarak sorgulanır.",
+  "caption": "Bir IP adresi, alan adı ya da dosya özeti yaz. Kaynaklar, hedefe tek bir paket göndermeden, pasif olarak sorgulanır."
+ },
+ {
+  "id": "live",
+  "img": "live",
+  "from": [
+   200,
+   30,
+   1460
+  ],
+  "to": [
+   300,
+   150,
+   1200
+  ],
+  "title": "Canlı akış",
+  "sub": "50.16.16.211 · abuse.ch: QakBot komuta sunucusu",
+  "speech": "Yanıtlar, geldiği anda canlı akışa düşer. Bir kaynak bulgu bildirdiğinde, platform seni uyarır.",
+  "caption": "Yanıtlar geldiği anda canlı akışa düşer. Bir kaynak bulgu bildirdiğinde platform seni uyarır."
+ },
+ {
+  "id": "dossier",
+  "img": "ip-top",
+  "from": [
+   0,
+   0,
+   1920
+  ],
+  "to": [
+   210,
+   20,
+   1600
+  ],
+  "title": "Soruşturma dosyası",
+  "sub": "162.243.103.246 · Emotet C2 · 2 bulgu, 1 bağlam, 4 temiz",
+  "speech": "Sonuç, tek bir soruşturma dosyasıdır. Künye bandı, karar kutusu ve kaynakların bildirdiği her şey, tek sayfada.",
+  "caption": "Sonuç tek bir soruşturma dosyasıdır: künye bandı, karar kutusu ve kaynakların bildirdiği her şey tek sayfada."
+ },
+ {
+  "id": "timeline",
+  "img": "ip-timeline",
+  "from": [
+   230,
+   0,
+   1700
+  ],
+  "to": [
+   290,
+   20,
+   1250
+  ],
+  "title": "Zaman çizelgesi",
+  "sub": "Yalnızca kaynakların bildirdiği tarihler",
+  "speech": "Zaman çizelgesi, yalnızca kaynakların bildirdiği tarihlerden kurulur. Hiçbir tarih tahmin edilmez.",
+  "caption": "Zaman çizelgesi yalnızca kaynakların bildirdiği tarihlerden kurulur. Hiçbir tarih tahmin edilmez."
+ },
+ {
+  "id": "network",
+  "img": "ip-net",
+  "from": [
+   230,
+   0,
+   1700
+  ],
+  "to": [
+   290,
+   40,
+   1250
+  ],
+  "title": "Ağ, konum ve raporlar",
+  "sub": "RIPEstat · SANS ISC · InternetDB · AlienVault OTX",
+  "speech": "Ağ sahibi, konum, açık portlar ve göstergenin geçtiği elli istihbarat raporu, tek bakışta.",
+  "caption": "Ağ sahibi, konum, açık portlar ve göstergenin geçtiği elli istihbarat raporu tek bakışta."
+ },
+ {
+  "id": "recon",
+  "img": "dom-subs",
+  "from": [
+   230,
+   0,
+   1700
+  ],
+  "to": [
+   250,
+   30,
+   1300
+  ],
+  "title": "Saldırı yüzeyi",
+  "sub": "github.com · alt alan adları, sertifikalar, e-posta güvenliği",
+  "speech": "Bir alan adı için, alt alan adları, sertifika geçmişi ve e-posta güvenliği, pasif kaynaklardan çıkarılır.",
+  "caption": "Bir alan adı için alt alan adları, sertifika geçmişi ve e-posta güvenliği pasif kaynaklardan çıkarılır."
+ },
+ {
+  "id": "graph",
+  "img": "dom-graph",
+  "from": [
+   230,
+   0,
+   1700
+  ],
+  "to": [
+   600,
+   80,
+   1200
+  ],
+  "title": "İlişki grafiği",
+  "sub": "Düğüme tıkla, kanıtı gör, yeni soruşturma aç",
+  "speech": "İlişki grafiği, bağlantıları gösterir. Her düğümden, yeni bir soruşturma başlatılabilir.",
+  "caption": "İlişki grafiği bağlantıları gösterir. Her düğümden yeni bir soruşturma başlatılabilir."
+ },
+ {
+  "id": "evidence",
+  "img": "ip-evidence",
+  "from": [
+   230,
+   0,
+   1700
+  ],
+  "to": [
+   290,
+   40,
+   1250
+  ],
+  "title": "Kaynak kanıtı",
+  "sub": "Kayıt bulunmaması, güvenli olduğu anlamına gelmez",
+  "speech": "Her kaynak, kendi ifadesi, tarihi ve bağlantısıyla durur. Birleşik bir risk puanı yok. Karar, analistin.",
+  "caption": "Her kaynak kendi ifadesi, tarihi ve bağlantısıyla durur. Birleşik bir risk puanı yok; karar analistin."
+ },
+ {
+  "id": "batch",
+  "img": "batch",
+  "from": [
+   0,
+   0,
+   1920
+  ],
+  "to": [
+   200,
+   90,
+   1300
+  ],
+  "title": "Toplu analiz ve dışa aktarım",
+  "sub": "PDF · STIX 2.1 · JSON · CSV",
+  "speech": "Yüzlerce göstergeyi tek seferde sorgula. Raporu, pe de ef, stiks, ya da ceysın olarak dışa aktar.",
+  "caption": "Yüzlerce göstergeyi tek seferde sorgula. Raporu PDF, STIX 2.1 ya da JSON olarak dışa aktar."
+ },
+ {
+  "id": "outro",
+  "img": "outro",
+  "title": "",
+  "sub": "",
+  "speech": "Ay o si platform. Kanıtı kaynağıyla göster, hükmü analiste bırak.",
+  "caption": "IoC Platform. Kanıtı kaynağıyla göster, hükmü analiste bırak."
+ }
+]
