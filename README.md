@@ -41,7 +41,8 @@ ve saatte bir yenilenir; sorgu hiçbir zaman uzun bir indirmeyi beklemez.
 - Kaynak bazlı sonuç, hata, zaman ve önbellek bilgisi.
 - Kalıcı analiz geçmişi; gösterge, tür, etiket ve duruma göre filtreleme.
 - Analist notları, etiketler ve inceleme durumu.
-- **Keşif sekmesi:** alt alan adı tablosu (arama, çözümlenen/çözümlenmeyen filtresi, CSV),
+- **Soruşturma dosyası:** sonuç sekmesiz tek bir dosya olarak okunur; solda sabit bölüm menüsü (bölüm başına ton noktası ve sayı), üstte künye bandı (sekiz temel bilgi) ve karar kutusu, ardından zaman çizelgesi, ağ, raporlar, ilişkiler, kaynak kanıtı tablosu ve analist notu.
+- **Keşif bölümleri:** alt alan adı tablosu (arama, çözümlenen/çözümlenmeyen filtresi, CSV),
   en çok paylaşılan IP'ler, sertifika zaman çizelgesi, dünya haritası, OTX rapor listesi.
 - **Soruşturma tuvali:** kuvvet yerleşimli varlık ağı (IP, alan adı, ASN, prefix, zararlı yazılım
   ailesi, tehdit aktörü; her tür kendi renginde), katmanları aç/kapat, yakınlaştır/kaydır/tam ekran,
@@ -71,7 +72,7 @@ listelerin kayıt sayısı ile indirme saatini gösterir; bir satıra tıklamak 
 |---|---|
 | ![IP keşfi](docs/img/kesif-ip.png) | ![Alan adı keşfi](docs/img/kesif-domain.png) |
 
-| Botnet C2 IP: soruşturma tuvali ve zaman çizelgesi | Sorgu sırasında zaman damgalı günlük |
+| Botnet C2 IP: soruşturma dosyası, künye bandı ve zaman çizelgesi | Sorgu sırasında zaman damgalı günlük |
 |---|---|
 | ![Sonuç](docs/img/sonuc.png) | ![Sorgu](docs/img/sorgu.png) |
 | **github.com: 100+ varlıklı ağ** | **Kaynaklar** |
@@ -186,11 +187,11 @@ raporlara koymayın. `.env` dosyası otomatik okunmaz.
 1. **Gösterge Analizi** ekranında IP, domain veya MD5/SHA1/SHA256 girin.
 2. Kaynakları seçin ve **Analiz Et** düğmesine basın. Örnekler sadece alanı doldurur.
 3. Sorgu sırasında tamamlanan kaynaklar görünür; nihai hüküm gösterilmez.
-4. **Genel Bakış** ve **Kaynak Bulguları** sekmelerinde bulguyu, kapsamı ve zamanları karşılaştırın.
-5. **İlişkiler**, yalnızca kaynakların bildirdiği host/domain bağlantıları varsa açılır.
+4. Dosyanın üstündeki künye bandı ve **Kaynak kanıtı** tablosunda bulguyu, kapsamı ve zamanları karşılaştırın; sol menüden bölümler arasında geçin.
+5. **İlişkiler** bölümü yalnızca kaynakların bildirdiği host/domain bağlantıları varsa açılır.
    Düğümleri sürükleyin, yakınlaştırın veya klavyeyle seçerek kanıt panelini inceleyin.
 6. Analist notunu, etiketleri ve inceleme durumunu kaydedin. Tamamlandı, güvenli hükmü değildir.
-7. **JSON indir** ile raporu, **STIX 2.1** ile standart paketi, **Ham Veri** sekmesinden CSV özetini indirin.
+7. **JSON indir** ile raporu, **STIX 2.1** ile standart paketi, dosyanın sonundaki **Ham veri** bölümünden CSV özetini indirin.
    STIX paketinde hüküm alanları (`indicator_types`, `confidence`) üretilmez; kaynak bulguları ve
    analist notu ayrı bir `note` nesnesinde yer alır.
 8. **Analiz Geçmişi** tablosunda arama, tür, UTC tarih aralığı, sonuç ve inceleme durumuyla
