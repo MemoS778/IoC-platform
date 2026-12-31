@@ -89,8 +89,7 @@ export default function App() {
   const [running, setRunning] = useState(false),
     [progress, setProgress] = useState<Source[]>([]),
     [jobProviders, setJobProviders] = useState<string[]>([]),
-    [current, setCurrent] = useState<Analysis | null>(null),
-    [tab, setTab] = useState('Genel Bakış');
+    [current, setCurrent] = useState<Analysis | null>(null);
   const [rows, setRows] = useState<Row[]>([]),
     [total, setTotal] = useState(0),
     [loading, setLoading] = useState(true),
@@ -337,7 +336,7 @@ export default function App() {
       const job = await poll(job_id, (j) => setProgress(j.sources));
       if (job?.record) {
         setCurrent(job.record);
-        setTab('Genel Bakış');
+        window.scrollTo({ top: 0 });
         setRevision((r) => r + 1);
         notify('Analiz çalışma alanına kaydedildi.');
       }
@@ -364,7 +363,7 @@ export default function App() {
     setCurrent(record);
     setRaw(record.indicator);
     setPreview(null);
-    setTab('Genel Bakış');
+    window.scrollTo({ top: 0 });
     navigate('analysis');
   }
   async function testSource(id: string) {
@@ -705,8 +704,6 @@ export default function App() {
             {current && !running && (
               <Result
                 record={current}
-                tab={tab}
-                setTab={setTab}
                 config={config}
                 notify={notify}
                 onNew={() => {

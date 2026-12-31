@@ -94,7 +94,7 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
   const [active, setActive] = useState<number | null>(null);
   const layout = useMemo(() => {
     const n = events.length;
-    const width = Math.max(960, n * 132);
+    const width = Math.max(760, n * 124);
     const pad = 28;
     const ts = events.map((e) => time(e.date));
     const min = ts[0],
@@ -137,7 +137,12 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
         </p>
       </header>
       <div className="timeline-scroll">
-        <svg width={layout.width} height={layout.height} role="list">
+        <svg
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          width="100%"
+          style={{ minWidth: Math.min(layout.width, events.length * 104) }}
+          role="list"
+        >
           <line className="axis" x1="12" x2={layout.width - 12} y1="30" y2="30" />
           {layout.years.map((y) => (
             <g key={y.year} className="year">

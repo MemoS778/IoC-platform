@@ -161,14 +161,18 @@ try {
   );
   await click('Değerlendirmeyi kaydet');
   await waitText('İnceleme notları kaydedildi.');
+  // Dosya bölüm menüsü: bağlantı ilgili bölümü seçili yapar.
   await evaluate(
-    `document.querySelector('[role=tab]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))`,
+    `[...document.querySelectorAll('.dossier-rail nav a')].find(a=>a.textContent.startsWith('Kaynak kanıtı')).click()`,
   );
   await until(
     () =>
-      evaluate(`document.querySelector('[role=tab][aria-selected=true]').textContent==='Keşif'`),
-    'keyboard tabs',
+      evaluate(
+        `document.querySelector('.dossier-rail nav a.on')?.textContent.startsWith('Kaynak kanıtı')`,
+      ),
+    'dossier navigation',
   );
+  assert(await evaluate(`!document.querySelector('[role=tab]')`), 'tabs removed');
   await waitText('Ağ ve konum');
   await waitText('İstihbarat raporları');
   await waitText('Bağlantı kanıtı');
@@ -186,13 +190,14 @@ try {
   await until(() => evaluate("!!document.querySelector('.indicator-link')"), 'history rows');
   await click('1.1.1.1', '.indicator-link');
   await waitText('Hızlı inceleme');
+  await waitText('Tam raporu aç');
   await click('Tam raporu aç');
   await until(
     () => evaluate("document.querySelector('textarea').value.includes('DEMO:')"),
     'persisted notes',
   );
   console.log(
-    'PASS valid query, partial results, source graph, keyboard tabs, review persistence and quick panel',
+    'PASS valid query, partial results, source graph, dossier navigation, review persistence and quick panel',
   );
   await click('Toplu Analiz');
   await waitText('Toplu analiz');
@@ -242,12 +247,11 @@ try {
   await until(() => evaluate("!!document.querySelector('.result-indicator h1')"), 'hash report');
   const hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   assert.equal(await evaluate("document.querySelector('.result-indicator h1').textContent"), hash);
-  assert(!(await evaluate("document.querySelectorAll('[role=tab]')[1].disabled")));
-  await click('Keşif', '[role=tab]');
   await waitText('Dosya kimliği');
   await noOverflow();
   await screenshot('mobile-hash');
-  await click('Ham Veri', '[role=tab]');
+  await click('Ham Veri');
+  await until(() => evaluate("!!document.querySelector('.raw-panel pre')"), 'raw data');
   await noOverflow();
   assert.deepEqual(runtimeErrors, []);
   console.log('PASS 390px mobile navigation, long hash, raw data overflow and reduced motion');

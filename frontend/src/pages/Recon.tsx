@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download, ExternalLink, Search } from 'lucide-react';
-import { Analysis, Source } from '../types';
+import { Analysis, Source, toneOf } from '../types';
 import { WorldMap } from '../WorldMap';
 import { number } from '../intel';
 
@@ -89,7 +89,7 @@ function SubdomainTable({
       .slice(0, 6);
   }, [rows]);
   return (
-    <section className="recon-block wide" aria-labelledby="subdomain-title">
+    <section className="recon-block wide" id="sec-alt" aria-labelledby="subdomain-title">
       <header className="recon-head">
         <div>
           <h3 id="subdomain-title">Saldırı yüzeyi</h3>
@@ -195,7 +195,7 @@ function CertificateTimeline({ certs }: { certs: Data }) {
   const years = Object.entries((certs.by_year || {}) as Record<string, number>);
   const max = Math.max(1, ...years.map(([, n]) => n));
   return (
-    <section className="recon-block" aria-labelledby="cert-title">
+    <section className="recon-block" id="sec-sertifika" aria-labelledby="cert-title">
       <header className="recon-head">
         <div>
           <h3 id="cert-title">Sertifika geçmişi</h3>
@@ -232,7 +232,7 @@ function Footprint({ data }: { data: Data }) {
   const policy = (value: string | null, good: string[]) =>
     value ? (good.includes(value) ? 'good' : 'weak') : 'missing';
   return (
-    <section className="recon-block" aria-labelledby="fp-title">
+    <section className="recon-block" id="sec-ayak" aria-labelledby="fp-title">
       <header className="recon-head">
         <div>
           <h3 id="fp-title">Ayak izi ve e-posta güvenliği</h3>
@@ -292,7 +292,7 @@ function Network({
 }) {
   const geo = ripe?.geo;
   return (
-    <section className="recon-block wide network" aria-labelledby="net-title">
+    <section className="recon-block wide network" id="sec-ag" aria-labelledby="net-title">
       <header className="recon-head">
         <div>
           <h3 id="net-title">Ağ ve konum</h3>
@@ -383,7 +383,7 @@ function Network({
 function Pulses({ data, kind }: { data: Data; kind: string }) {
   const pulses = (data.pulses || []) as Pulse[];
   return (
-    <section className="recon-block wide" aria-labelledby="otx-title">
+    <section className="recon-block wide" id="sec-rapor" aria-labelledby="otx-title">
       <header className="recon-head">
         <div>
           <h3 id="otx-title">İstihbarat raporları</h3>
@@ -463,7 +463,7 @@ function HostedDomains({
   onInvestigate: (v: string) => void;
 }) {
   return (
-    <section className="recon-block" aria-labelledby="rev-title">
+    <section className="recon-block" id="sec-barinan" aria-labelledby="rev-title">
       <header className="recon-head">
         <div>
           <h3 id="rev-title">Bu IP'de barınan alan adları</h3>
@@ -484,7 +484,7 @@ function HostedDomains({
 function Scans({ data }: { data: Data }) {
   const scans = (data.scans || []) as Scan[];
   return (
-    <section className="recon-block wide" aria-labelledby="scan-title">
+    <section className="recon-block wide" id="sec-tarama" aria-labelledby="scan-title">
       <header className="recon-head">
         <div>
           <h3 id="scan-title">Geçmiş sayfa taramaları</h3>
@@ -530,7 +530,7 @@ function FileIdentity({ data }: { data: Data }) {
     ['SHA256', data.sha256],
   ];
   return (
-    <section className="recon-block" aria-labelledby="file-title">
+    <section className="recon-block" id="sec-dosya" aria-labelledby="file-title">
       <header className="recon-head">
         <div>
           <h3 id="file-title">Dosya kimliği</h3>
@@ -554,6 +554,68 @@ function FileIdentity({ data }: { data: Data }) {
 export function hasRecon(record: Analysis) {
   const ids = ['subdomains', 'footprint', 'otx', 'ripestat', 'reverseip', 'urlscan', 'hashlookup'];
   return record.report.sources.some((s) => ids.includes(s.provider) && s.status === 'ok');
+}
+
+export type Section = { id: string; label: string; count?: number; tone: string };
+
+/** Dosyanın sol menüsü için keşif bölümleri: Recon ile aynı koşullar, aynı sıra. */
+export function reconSections(record: Analysis): Section[] {
+  const sources = record.report.sources;
+  const tone = (id: string) => {
+    const s = sources.find((x) => x.provider === id);
+    return s ? toneOf(s) : 'silent';
+  };
+  const subdomains = get(sources, 'subdomains'),
+    otx = get(sources, 'otx'),
+    reverse = get(sources, 'reverseip'),
+    scans = get(sources, 'urlscan');
+  const out: Section[] = [];
+  if (get(sources, 'ripestat') || get(sources, 'dshield'))
+    out.push({
+      id: 'sec-ag',
+      label: 'Ağ ve konum',
+      tone: tone('dshield') === 'finding' ? 'finding' : 'clean',
+    });
+  if (subdomains)
+    out.push({
+      id: 'sec-alt',
+      label: 'Alt alan adları',
+      count: subdomains.total,
+      tone: tone('subdomains'),
+    });
+  if (subdomains?.certificates?.total > 0)
+    out.push({
+      id: 'sec-sertifika',
+      label: 'Sertifika geçmişi',
+      count: subdomains!.certificates.total,
+      tone: 'clean',
+    });
+  if (get(sources, 'footprint'))
+    out.push({ id: 'sec-ayak', label: 'Ayak izi ve e-posta', tone: tone('footprint') });
+  if (get(sources, 'hashlookup'))
+    out.push({ id: 'sec-dosya', label: 'Dosya kimliği', tone: tone('hashlookup') });
+  if (otx)
+    out.push({
+      id: 'sec-rapor',
+      label: 'İstihbarat raporları',
+      count: otx.pulse_count || 0,
+      tone: tone('otx'),
+    });
+  if (reverse)
+    out.push({
+      id: 'sec-barinan',
+      label: 'Barınan alan adları',
+      count: reverse.total || 0,
+      tone: tone('reverseip'),
+    });
+  if (scans && scans.scans?.length > 0)
+    out.push({
+      id: 'sec-tarama',
+      label: 'Sayfa taramaları',
+      count: scans.total || scans.scans.length,
+      tone: 'clean',
+    });
+  return out;
 }
 
 export function Recon({
