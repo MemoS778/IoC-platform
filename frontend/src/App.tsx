@@ -1,13 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import {
-  AttackersPanel,
-  ClassificationBar,
-  DeskStats,
-  FeedsPanel,
-  IntelSnapshot,
-  OpLog,
-  PhishingPanel,
-} from './intel';
+import { ClassificationBar, IntelPanel, IntelSnapshot, OpLog } from './intel';
 import {
   Search,
   Sun,
@@ -23,13 +15,6 @@ import {
   Check,
   Info,
   X,
-  Crosshair,
-  Layers,
-  History,
-  LayoutDashboard,
-  Database,
-  Settings,
-  LucideIcon,
 } from 'lucide-react';
 import {
   api,
@@ -57,14 +42,14 @@ import { SourcesPage } from './pages/SourcesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { BatchPage } from './pages/BatchPage';
 type Page = 'overview' | 'analysis' | 'batch' | 'history' | 'sources' | 'settings';
-const navigation: { id: Page; label: string; icon: LucideIcon; group: string }[] = [
-  { id: 'analysis', label: 'Gösterge Analizi', icon: Crosshair, group: 'Soruşturma' },
-  { id: 'batch', label: 'Toplu Analiz', icon: Layers, group: 'Soruşturma' },
-  { id: 'history', label: 'Analiz Geçmişi', icon: History, group: 'Soruşturma' },
-  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard, group: 'Çalışma alanı' },
-  { id: 'sources', label: 'Kaynaklar', icon: Database, group: 'Çalışma alanı' },
-  { id: 'settings', label: 'Ayarlar', icon: Settings, group: 'Çalışma alanı' },
-];
+const navigation = [
+  { id: 'analysis', label: 'Gösterge Analizi' },
+  { id: 'batch', label: 'Toplu Analiz' },
+  { id: 'history', label: 'Analiz Geçmişi' },
+  { id: 'overview', label: 'Genel Bakış' },
+  { id: 'sources', label: 'Kaynaklar' },
+  { id: 'settings', label: 'Ayarlar' },
+] as const;
 const examples = [
   '1.1.1.1',
   'example[.]com',
@@ -123,11 +108,11 @@ export default function App() {
     [previewLoading, setPreviewLoading] = useState(false),
     [sourceTests, setSourceTests] = useState<Record<string, Source>>({}),
     [testing, setTesting] = useState('');
-  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width:860px)').matches);
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width:640px)').matches);
   const sidebarRef = useRef<HTMLElement>(null),
     previewRequest = useRef(0);
   useEffect(() => {
-    const media = window.matchMedia('(max-width:860px)');
+    const media = window.matchMedia('(max-width:640px)');
     const update = () => setNarrow(media.matches);
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
@@ -430,11 +415,8 @@ export default function App() {
       <a className="skip-link" href="#main">
         İçeriğe geç
       </a>
-      <aside
-        ref={sidebarRef}
-        inert={narrow && !mobile}
-        className={'sidebar ' + (mobile ? 'open' : '')}
-      >
+      <ClassificationBar intel={intel} />
+      <header className="masthead">
         <a
           className="wordmark"
           href="#"
@@ -446,60 +428,33 @@ export default function App() {
         >
           <StripMark />
           <span>IoC Platform</span>
+          <small className="wordmark-sub">Tehdit istihbaratı çalışma alanı</small>
         </a>
-        <p className="wordmark-sub">Tehdit istihbaratı çalışma alanı</p>
-        <nav aria-label="Ana navigasyon" className="mainnav">
-          {['Soruşturma', 'Çalışma alanı'].map((group) => (
-            <div className="nav-group" key={group}>
-              <span className="nav-title">{group}</span>
-              {navigation
-                .filter((n) => n.group === group)
-                .map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    aria-current={page === id ? 'page' : undefined}
-                    className={page === id ? 'active' : ''}
-                    onClick={() => navigate(id)}
-                  >
-                    <Icon size={17} aria-hidden />
-                    {label}
-                  </button>
-                ))}
-            </div>
+        {mobile && (
+          <button
+            className="mobile-scrim"
+            aria-label="Navigasyonu kapat"
+            onClick={() => setMobile(false)}
+          />
+        )}
+        <nav
+          ref={sidebarRef}
+          inert={narrow && !mobile}
+          aria-label="Ana navigasyon"
+          className={'mainnav ' + (mobile ? 'open' : '')}
+        >
+          {navigation.map(({ id, label }) => (
+            <button
+              key={id}
+              aria-current={page === id ? 'page' : undefined}
+              className={page === id ? 'active' : ''}
+              onClick={() => navigate(id)}
+            >
+              {label}
+            </button>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <span className="tlp">TLP:CLEAR</span>
-          <p>Pasif kaynaklar. Hedefe doğrudan bağlantı kurulmaz; veriler bu bilgisayarda kalır.</p>
-        </div>
-      </aside>
-      {mobile && (
-        <button
-          className="mobile-scrim"
-          aria-label="Navigasyonu kapat"
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <div className="workspace">
-        <header className="topbar">
-          <button
-            className="icon-btn mobile-menu"
-            aria-label="Menüyü aç"
-            aria-expanded={mobile}
-            onClick={() => setMobile(true)}
-          >
-            <Menu size={19} />
-          </button>
-          <div className="crumb">
-            <span>{navigation.find((n) => n.id === page)?.group}</span>
-            <ChevronRight size={14} aria-hidden />
-            <strong>
-              {current && page === 'analysis'
-                ? current.indicator
-                : navigation.find((n) => n.id === page)?.label}
-            </strong>
-          </div>
-          <ClassificationBar intel={intel} />
+        <div className="mast-actions">
           <button
             className="command-trigger"
             onClick={() => setCommand(true)}
@@ -517,491 +472,486 @@ export default function App() {
           >
             {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
           </button>
-        </header>
-        <main id="main" className={'page page-' + page}>
-          {globalError && (
-            <div className="error-banner" role="alert">
-              <Info size={17} />
-              <span>{globalError}</span>
-              <button
-                className="icon-btn"
-                aria-label="Uyarıyı kapat"
-                onClick={() => setGlobalError('')}
-              >
-                <X size={15} />
-              </button>
-            </div>
-          )}
-          {page === 'analysis' && (
-            <>
-              {!current && (
-                <div className={running ? 'desk solo' : 'desk'}>
-                  <div className="desk-query">
-                    <section className={'probe ' + (running ? 'is-running' : '')}>
-                      {!running && (
-                        <div className="probe-head">
-                          <h1 className="probe-title">Yeni soruşturma</h1>
-                          <p>
-                            Göstergeyi yaz; seçili kaynaklar paralel ve pasif olarak sorgulanır.
+          <button
+            className="icon-btn mobile-menu"
+            aria-label="Menüyü aç"
+            aria-expanded={mobile}
+            onClick={() => setMobile(true)}
+          >
+            <Menu size={19} />
+          </button>
+        </div>
+      </header>
+      <main id="main" className={'page page-' + page}>
+        {globalError && (
+          <div className="error-banner" role="alert">
+            <Info size={17} />
+            <span>{globalError}</span>
+            <button
+              className="icon-btn"
+              aria-label="Uyarıyı kapat"
+              onClick={() => setGlobalError('')}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        {page === 'analysis' && (
+          <>
+            {!current && (
+              <div className={running ? 'ops solo' : 'ops'}>
+                <div className="ops-main">
+                  <section className={'probe ' + (running ? 'is-running' : '')}>
+                    {!running && (
+                      <>
+                        <p className="probe-eyebrow">Yeni soruşturma</p>
+                        <h1 className="probe-title">Neyi araştırıyorsun?</h1>
+                      </>
+                    )}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void run();
+                      }}
+                    >
+                      <label className="sr-only" htmlFor="indicator">
+                        Araştırılacak gösterge
+                      </label>
+                      <div className="query-input">
+                        <span className="prompt" aria-hidden>
+                          ›
+                        </span>
+                        <input
+                          id="indicator"
+                          ref={queryRef}
+                          value={raw}
+                          maxLength={2048}
+                          disabled={running}
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder="IP, alan adı veya dosya hash'i"
+                          onChange={(e) => {
+                            setRaw(e.target.value);
+                            setTouched(false);
+                          }}
+                          onBlur={() => setTouched(true)}
+                          aria-invalid={touched && validation?.valid === false}
+                          aria-describedby="query-help"
+                        />
+                        {validation?.valid && (
+                          <span className="type-badge">
+                            {validation.algorithm || validation.kind?.toUpperCase()}
+                          </span>
+                        )}
+                        <button className="primary" disabled={running || !config} type="submit">
+                          {running ? 'Araştırılıyor…' : 'Analiz Et'}
+                        </button>
+                      </div>
+                      <p
+                        id="query-help"
+                        className={
+                          touched && validation?.valid === false ? 'field-error' : 'query-help'
+                        }
+                      >
+                        {touched && validation?.valid === false
+                          ? validation.message
+                          : validation?.valid && validation.value !== raw
+                            ? `Sorgulanacak değer: ${validation.value}`
+                            : 'IPv4, IPv6, alan adı, MD5, SHA1 veya SHA256. example[.]com gibi etkisizleştirilmiş yazım da olur.'}
+                      </p>
+                    </form>
+                    <fieldset className="source-picker" disabled={running}>
+                      <legend>
+                        Sorulacak kaynaklar
+                        <button
+                          type="button"
+                          className="text-btn"
+                          aria-expanded={advanced}
+                          onClick={() => setAdvanced((v) => !v)}
+                        >
+                          <SlidersHorizontal size={13} /> Seçenekler
+                        </button>
+                      </legend>
+                      <div className="provider-chips">
+                        {applicable.map((p) => (
+                          <button
+                            type="button"
+                            key={p.id}
+                            aria-pressed={selected.includes(p.id)}
+                            className={
+                              'provider-chip ' + (selected.includes(p.id) ? 'selected' : '')
+                            }
+                            onClick={() =>
+                              setSelected((s) =>
+                                s.includes(p.id) ? s.filter((id) => id !== p.id) : [...s, p.id],
+                              )
+                            }
+                            title={p.description}
+                          >
+                            <span className="chip-check" aria-hidden>
+                              {selected.includes(p.id) && <Check size={11} strokeWidth={3} />}
+                            </span>
+                            {p.name}
+                            {!p.configured && <span className="key-note">anahtar gerekli</span>}
+                          </button>
+                        ))}
+                      </div>
+                      {advanced && (
+                        <div className="advanced">
+                          <label className="check-label">
+                            <input
+                              type="checkbox"
+                              checked={force}
+                              onChange={(e) => setForce(e.target.checked)}
+                            />
+                            Önbelleği atla ve yeniden sorgula
+                          </label>
+                          <p className="muted">
+                            Kota sınırları yine uygulanır. Anahtar gerektiren kaynakları Kaynaklar
+                            sayfasından ekleyebilirsin.
                           </p>
                         </div>
                       )}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void run();
-                        }}
-                      >
-                        <label className="sr-only" htmlFor="indicator">
-                          Araştırılacak gösterge
-                        </label>
-                        <div className="query-input">
-                          <span className="prompt" aria-hidden>
-                            ›
-                          </span>
-                          <input
-                            id="indicator"
-                            ref={queryRef}
-                            value={raw}
-                            maxLength={2048}
-                            disabled={running}
-                            spellCheck={false}
-                            autoComplete="off"
-                            placeholder="IP, alan adı veya dosya hash'i"
-                            onChange={(e) => {
-                              setRaw(e.target.value);
-                              setTouched(false);
-                            }}
-                            onBlur={() => setTouched(true)}
-                            aria-invalid={touched && validation?.valid === false}
-                            aria-describedby="query-help"
-                          />
-                          {validation?.valid && (
-                            <span className="type-badge">
-                              {validation.algorithm || validation.kind?.toUpperCase()}
-                            </span>
-                          )}
-                          <button className="primary" disabled={running || !config} type="submit">
-                            {running ? 'Araştırılıyor…' : 'Analiz Et'}
-                          </button>
-                        </div>
-                        <p
-                          id="query-help"
-                          className={
-                            touched && validation?.valid === false ? 'field-error' : 'query-help'
-                          }
-                        >
-                          {touched && validation?.valid === false
-                            ? validation.message
-                            : validation?.valid && validation.value !== raw
-                              ? `Sorgulanacak değer: ${validation.value}`
-                              : 'IPv4, IPv6, alan adı, MD5, SHA1 veya SHA256. example[.]com gibi etkisizleştirilmiş yazım da olur.'}
-                        </p>
-                      </form>
-                      <fieldset className="source-picker" disabled={running}>
-                        <legend>
-                          Sorulacak kaynaklar
+                    </fieldset>
+                    {!running && (
+                      <div className="example-chips">
+                        <span>Örnek:</span>
+                        {examples.map((v, i) => (
                           <button
-                            type="button"
-                            className="text-btn"
-                            aria-expanded={advanced}
-                            onClick={() => setAdvanced((v) => !v)}
+                            key={v}
+                            onClick={() => {
+                              setRaw(v);
+                              setTouched(false);
+                              queryRef.current?.focus();
+                            }}
                           >
-                            <SlidersHorizontal size={13} /> Seçenekler
+                            {i === 2 ? 'SHA256 örneği' : v}
                           </button>
-                        </legend>
-                        <div className="provider-chips">
-                          {applicable.map((p) => (
-                            <button
-                              type="button"
-                              key={p.id}
-                              aria-pressed={selected.includes(p.id)}
-                              className={
-                                'provider-chip ' + (selected.includes(p.id) ? 'selected' : '')
-                              }
-                              onClick={() =>
-                                setSelected((s) =>
-                                  s.includes(p.id) ? s.filter((id) => id !== p.id) : [...s, p.id],
-                                )
-                              }
-                              title={p.description}
-                            >
-                              <span className="chip-check" aria-hidden>
-                                {selected.includes(p.id) && <Check size={11} strokeWidth={3} />}
-                              </span>
-                              {p.name}
-                              {!p.configured && <span className="key-note">anahtar gerekli</span>}
-                            </button>
-                          ))}
-                        </div>
-                        {advanced && (
-                          <div className="advanced">
-                            <label className="check-label">
-                              <input
-                                type="checkbox"
-                                checked={force}
-                                onChange={(e) => setForce(e.target.checked)}
-                              />
-                              Önbelleği atla ve yeniden sorgula
-                            </label>
-                            <p className="muted">
-                              Kota sınırları yine uygulanır. Anahtar gerektiren kaynakları Kaynaklar
-                              sayfasından ekleyebilirsin.
-                            </p>
-                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                  {!running && (
+                    <section className="recent">
+                      <div className="section-head">
+                        <h2>Son araştırmalar</h2>
+                        {rows.length > 0 && (
+                          <button className="text-btn" onClick={() => navigate('history')}>
+                            Tüm geçmiş <ArrowUpRight size={14} />
+                          </button>
                         )}
-                      </fieldset>
-                      {!running && (
-                        <div className="example-chips">
-                          <span>Örnek:</span>
-                          {examples.map((v, i) => (
-                            <button
-                              key={v}
-                              onClick={() => {
-                                setRaw(v);
-                                setTouched(false);
-                                queryRef.current?.focus();
-                              }}
-                            >
-                              {i === 2 ? 'SHA256 örneği' : v}
-                            </button>
-                          ))}
+                      </div>
+                      {loading ? (
+                        <div className="skeleton-block">
+                          <i />
+                          <i />
+                          <i />
                         </div>
+                      ) : rows.length ? (
+                        <ul className="recent-list">
+                          {rows.slice(0, 6).map((r) => (
+                            <li key={r.id}>
+                              <button onClick={() => void openPreview(r.id)}>
+                                <code>{r.indicator}</code>
+                                {r.strip && <EvidenceStrip items={r.strip} mini />}
+                                <small>{stamp(r.created_at)}</small>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <Empty title="İlk araştırman burada başlayacak">
+                          Yukarıya bir gösterge yaz. Sonuçlar ve notların bu bilgisayarda saklanır.
+                        </Empty>
                       )}
+                      <p className="privacy-note">
+                        <Shield size={13} /> Gösterge yalnızca seçtiğin kaynaklara gönderilir. Dosya
+                        yüklenmez.
+                      </p>
                     </section>
-                  </div>
-                  {!running && (
-                    <DeskStats
-                      intel={intel}
-                      investigations={total}
-                      flagged={rows.filter((r) => r.flagged).length}
-                      sources={[providerCount, config?.providers.length || 0]}
-                    />
-                  )}
-                  {!running && (
-                    <div className="desk-grid">
-                      <AttackersPanel intel={intel} onPick={(value) => void investigate(value)} />
-                      <FeedsPanel intel={intel} />
-                      <section className="recent desk-panel">
-                        <div className="section-head">
-                          <h2>Son araştırmalar</h2>
-                          {rows.length > 0 && (
-                            <button className="text-btn" onClick={() => navigate('history')}>
-                              Tüm geçmiş <ArrowUpRight size={14} />
-                            </button>
-                          )}
-                        </div>
-                        {loading ? (
-                          <div className="skeleton-block">
-                            <i />
-                            <i />
-                            <i />
-                          </div>
-                        ) : rows.length ? (
-                          <ul className="recent-list">
-                            {rows.slice(0, 6).map((r) => (
-                              <li key={r.id}>
-                                <button onClick={() => void openPreview(r.id)}>
-                                  <code>{r.indicator}</code>
-                                  {r.strip && <EvidenceStrip items={r.strip} mini />}
-                                  <small>{stamp(r.created_at)}</small>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <Empty title="İlk araştırman burada başlayacak">
-                            Yukarıya bir gösterge yaz. Sonuçlar ve notların bu bilgisayarda
-                            saklanır.
-                          </Empty>
-                        )}
-                        <p className="privacy-note">
-                          <Shield size={13} /> Gösterge yalnızca seçtiğin kaynaklara gönderilir.
-                          Dosya yüklenmez.
-                        </p>
-                      </section>
-                      <PhishingPanel intel={intel} onPick={(value) => void investigate(value)} />
-                    </div>
                   )}
                 </div>
-              )}
-              {running && (
-                <section className="inflight">
-                  <div className="section-head">
-                    <h2>Kaynaklar sorgulanıyor</h2>
-                    <span className="muted" aria-live="polite">
-                      {progress.length} / {jobProviders.length} tamamlandı
-                    </span>
-                  </div>
-                  <OpLog indicator={raw} providers={jobProviders} progress={progress} />
-                  <EvidenceStrip
-                    items={jobProviders.map((p) => ({
-                      provider: p,
-                      tone: toneOf(progress.find((s) => s.provider === p)),
-                    }))}
-                  />
-                  <div className="testimonies" aria-live="polite">
-                    {jobProviders.map((p) => (
-                      <SourceCard
-                        key={p}
-                        provider={p}
-                        source={progress.find((s) => s.provider === p)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )}
-              {current && !running && (
-                <Result
-                  record={current}
-                  tab={tab}
-                  setTab={setTab}
-                  config={config}
-                  notify={notify}
-                  onNew={() => {
-                    setCurrent(null);
-                    setRaw('');
-                  }}
-                  onRun={(providers) =>
-                    void run(
-                      current.indicator,
-                      providers || current.report.sources.map((s) => s.provider),
-                      true,
-                    )
-                  }
-                  download={download}
-                  onInvestigate={(value) => void investigate(value)}
-                  onSave={(r) => {
-                    setCurrent(r);
-                    setRevision((v) => v + 1);
-                  }}
-                />
-              )}
-            </>
-          )}
-          {(page === 'overview' || page === 'history') && (
-            <>
-              <div className="page-heading">
-                <div>
-                  <h1>{page === 'overview' ? 'Genel bakış' : 'Analiz geçmişi'}</h1>
-                  <p>
-                    {page === 'overview'
-                      ? 'Bu bilgisayardaki arşivin özeti.'
-                      : 'Önceki araştırmalara dön, notlarını ve kaynak ifadelerini karşılaştır.'}
-                  </p>
-                </div>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setCurrent(null);
-                    navigate('analysis');
-                  }}
-                >
-                  <Plus size={15} /> Yeni analiz
-                </button>
+                {!running && (
+                  <IntelPanel intel={intel} onPick={(value) => void investigate(value)} />
+                )}
               </div>
-              {page === 'overview' && (
-                <dl className="figures">
-                  <div>
-                    <dt>Toplam analiz</dt>
-                    <dd>{overview?.total ?? 0}</dd>
-                  </div>
-                  <div className="figure-finding">
-                    <dt>Bulgu içeren</dt>
-                    <dd>{overview?.flagged ?? 0}</dd>
-                  </div>
-                  <div>
-                    <dt>Son 24 saat</dt>
-                    <dd>{overview?.last24 ?? 0}</dd>
-                  </div>
-                  <div>
-                    <dt>Kullanılabilir kaynak</dt>
-                    <dd>
-                      {providerCount}
-                      <small> / {config?.providers.length ?? 0}</small>
-                    </dd>
-                  </div>
-                </dl>
-              )}
-              {page === 'overview' && overview?.flagged_note && (
-                <p className="muted metric-note">{overview.flagged_note}</p>
-              )}
-              <section className="history-panel">
+            )}
+            {running && (
+              <section className="inflight">
                 <div className="section-head">
-                  <h2>
-                    {page === 'overview' ? 'Son analizler' : 'Kayıtlı analizler'}{' '}
-                    <span className="count">{total}</span>
-                  </h2>
+                  <h2>Kaynaklar sorgulanıyor</h2>
+                  <span className="muted" aria-live="polite">
+                    {progress.length} / {jobProviders.length} tamamlandı
+                  </span>
                 </div>
-                <div className="filters">
-                  <label className="filter-search">
-                    <Search size={15} />
-                    <input
-                      aria-label="Gösterge veya etiket ara"
-                      placeholder="Gösterge veya etiket ara"
-                      value={filters.query}
-                      onChange={(e) => changeFilter('query', e.target.value)}
+                <OpLog indicator={raw} providers={jobProviders} progress={progress} />
+                <EvidenceStrip
+                  items={jobProviders.map((p) => ({
+                    provider: p,
+                    tone: toneOf(progress.find((s) => s.provider === p)),
+                  }))}
+                />
+                <div className="testimonies" aria-live="polite">
+                  {jobProviders.map((p) => (
+                    <SourceCard
+                      key={p}
+                      provider={p}
+                      source={progress.find((s) => s.provider === p)}
                     />
-                  </label>
-                  {page === 'history' && (
-                    <>
-                      <select
-                        aria-label="Gösterge türü"
-                        value={filters.kind}
-                        onChange={(e) => changeFilter('kind', e.target.value)}
-                      >
-                        <option value="Tümü">Tüm türler</option>
-                        {['ip', 'domain', 'hash'].map((v) => (
-                          <option key={v} value={v}>
-                            {kindNames[v]}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Sorgu sonucu"
-                        value={filters.result_status}
-                        onChange={(e) => changeFilter('result_status', e.target.value)}
-                      >
-                        <option value="Tümü">Tüm sonuçlar</option>
-                        {['complete', 'partial', 'unavailable'].map((s) => (
-                          <option key={s} value={s}>
-                            {statusNames[s]}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="İnceleme durumu"
-                        value={filters.state}
-                        onChange={(e) => changeFilter('state', e.target.value)}
-                      >
-                        <option value="Tümü">Tüm incelemeler</option>
-                        {config?.states.map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Sıralama"
-                        value={filters.sort}
-                        onChange={(e) => changeFilter('sort', e.target.value)}
-                      >
-                        <option value="newest">En yeni</option>
-                        <option value="oldest">En eski</option>
-                        <option value="indicator">Gösterge A–Z</option>
-                      </select>
-                      <label className="date-filter">
-                        Başlangıç (UTC)
-                        <input
-                          type="date"
-                          value={filters.date_from}
-                          onChange={(e) => changeFilter('date_from', e.target.value)}
-                        />
-                      </label>
-                      <label className="date-filter">
-                        Bitiş (UTC)
-                        <input
-                          type="date"
-                          value={filters.date_to}
-                          onChange={(e) => changeFilter('date_to', e.target.value)}
-                        />
-                      </label>
-                    </>
-                  )}
-                  {filtersActive && (
-                    <button
-                      className="text-btn"
-                      onClick={() => {
-                        setFilters(initialFilters);
-                        setHistoryPage(1);
-                      }}
-                    >
-                      Filtreleri temizle <X size={13} />
-                    </button>
-                  )}
+                  ))}
                 </div>
-                {loading ? (
-                  <div className="skeleton-block">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                ) : rows.length ? (
-                  <HistoryTable
-                    rows={page === 'overview' ? rows.slice(0, 8) : rows}
-                    open={openPreview}
-                  />
-                ) : (
-                  <Empty
-                    title={
-                      total === 0 && !filters.query
-                        ? 'Henüz gösterilecek analiz yok'
-                        : 'Eşleşen analiz bulunamadı'
-                    }
-                  >
-                    Yeni bir gösterge araştır veya filtreleri değiştir.
-                  </Empty>
-                )}
-                {page === 'history' && total > 0 && (
-                  <footer className="pagination">
-                    <span className="muted">
-                      {total} kayıt, sayfa {historyPage} / {Math.max(1, Math.ceil(total / 20))}
-                    </span>
-                    <div>
-                      <button
-                        disabled={historyPage <= 1}
-                        onClick={() => setHistoryPage((p) => p - 1)}
-                      >
-                        <ChevronLeft size={15} /> Önceki
-                      </button>
-                      <button
-                        disabled={historyPage * 20 >= total}
-                        onClick={() => setHistoryPage((p) => p + 1)}
-                      >
-                        Sonraki <ChevronRight size={15} />
-                      </button>
-                    </div>
-                  </footer>
-                )}
               </section>
-            </>
-          )}
-          {page === 'batch' && (
-            <BatchPage
-              config={config}
-              notify={notify}
-              fail={fail}
-              onFinished={() => setRevision((r) => r + 1)}
-              openRecord={(id) =>
-                api<Analysis>('/analyses/' + id)
-                  .then(fullReport)
-                  .catch(fail)
-              }
-            />
-          )}
-          {page === 'sources' && (
-            <SourcesPage
-              config={config}
-              setConfig={setConfig}
-              notify={notify}
-              fail={fail}
-              testing={testing}
-              testSource={testSource}
-              sourceTests={sourceTests}
-            />
-          )}
-          {page === 'settings' && (
-            <SettingsPage
-              theme={theme}
-              setTheme={setTheme}
-              compact={compact}
-              setCompact={setCompact}
-            />
-          )}
-        </main>
-        <footer className="colophon">
-          <span>Kanıtı kaynağıyla göster, hükmü analiste bırak.</span>
-          <span>Veriler bu bilgisayarda saklanır.</span>
-        </footer>
-      </div>
+            )}
+            {current && !running && (
+              <Result
+                record={current}
+                tab={tab}
+                setTab={setTab}
+                config={config}
+                notify={notify}
+                onNew={() => {
+                  setCurrent(null);
+                  setRaw('');
+                }}
+                onRun={(providers) =>
+                  void run(
+                    current.indicator,
+                    providers || current.report.sources.map((s) => s.provider),
+                    true,
+                  )
+                }
+                download={download}
+                onInvestigate={(value) => void investigate(value)}
+                onSave={(r) => {
+                  setCurrent(r);
+                  setRevision((v) => v + 1);
+                }}
+              />
+            )}
+          </>
+        )}
+        {(page === 'overview' || page === 'history') && (
+          <>
+            <div className="page-heading">
+              <div>
+                <h1>{page === 'overview' ? 'Genel bakış' : 'Analiz geçmişi'}</h1>
+                <p>
+                  {page === 'overview'
+                    ? 'Bu bilgisayardaki arşivin özeti.'
+                    : 'Önceki araştırmalara dön, notlarını ve kaynak ifadelerini karşılaştır.'}
+                </p>
+              </div>
+              <button
+                className="primary"
+                onClick={() => {
+                  setCurrent(null);
+                  navigate('analysis');
+                }}
+              >
+                <Plus size={15} /> Yeni analiz
+              </button>
+            </div>
+            {page === 'overview' && (
+              <dl className="figures">
+                <div>
+                  <dt>Toplam analiz</dt>
+                  <dd>{overview?.total ?? 0}</dd>
+                </div>
+                <div className="figure-finding">
+                  <dt>Bulgu içeren</dt>
+                  <dd>{overview?.flagged ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Son 24 saat</dt>
+                  <dd>{overview?.last24 ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Kullanılabilir kaynak</dt>
+                  <dd>
+                    {providerCount}
+                    <small> / {config?.providers.length ?? 0}</small>
+                  </dd>
+                </div>
+              </dl>
+            )}
+            {page === 'overview' && overview?.flagged_note && (
+              <p className="muted metric-note">{overview.flagged_note}</p>
+            )}
+            <section className="history-panel">
+              <div className="section-head">
+                <h2>
+                  {page === 'overview' ? 'Son analizler' : 'Kayıtlı analizler'}{' '}
+                  <span className="count">{total}</span>
+                </h2>
+              </div>
+              <div className="filters">
+                <label className="filter-search">
+                  <Search size={15} />
+                  <input
+                    aria-label="Gösterge veya etiket ara"
+                    placeholder="Gösterge veya etiket ara"
+                    value={filters.query}
+                    onChange={(e) => changeFilter('query', e.target.value)}
+                  />
+                </label>
+                {page === 'history' && (
+                  <>
+                    <select
+                      aria-label="Gösterge türü"
+                      value={filters.kind}
+                      onChange={(e) => changeFilter('kind', e.target.value)}
+                    >
+                      <option value="Tümü">Tüm türler</option>
+                      {['ip', 'domain', 'hash'].map((v) => (
+                        <option key={v} value={v}>
+                          {kindNames[v]}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Sorgu sonucu"
+                      value={filters.result_status}
+                      onChange={(e) => changeFilter('result_status', e.target.value)}
+                    >
+                      <option value="Tümü">Tüm sonuçlar</option>
+                      {['complete', 'partial', 'unavailable'].map((s) => (
+                        <option key={s} value={s}>
+                          {statusNames[s]}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="İnceleme durumu"
+                      value={filters.state}
+                      onChange={(e) => changeFilter('state', e.target.value)}
+                    >
+                      <option value="Tümü">Tüm incelemeler</option>
+                      {config?.states.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Sıralama"
+                      value={filters.sort}
+                      onChange={(e) => changeFilter('sort', e.target.value)}
+                    >
+                      <option value="newest">En yeni</option>
+                      <option value="oldest">En eski</option>
+                      <option value="indicator">Gösterge A–Z</option>
+                    </select>
+                    <label className="date-filter">
+                      Başlangıç (UTC)
+                      <input
+                        type="date"
+                        value={filters.date_from}
+                        onChange={(e) => changeFilter('date_from', e.target.value)}
+                      />
+                    </label>
+                    <label className="date-filter">
+                      Bitiş (UTC)
+                      <input
+                        type="date"
+                        value={filters.date_to}
+                        onChange={(e) => changeFilter('date_to', e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
+                {filtersActive && (
+                  <button
+                    className="text-btn"
+                    onClick={() => {
+                      setFilters(initialFilters);
+                      setHistoryPage(1);
+                    }}
+                  >
+                    Filtreleri temizle <X size={13} />
+                  </button>
+                )}
+              </div>
+              {loading ? (
+                <div className="skeleton-block">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              ) : rows.length ? (
+                <HistoryTable
+                  rows={page === 'overview' ? rows.slice(0, 8) : rows}
+                  open={openPreview}
+                />
+              ) : (
+                <Empty
+                  title={
+                    total === 0 && !filters.query
+                      ? 'Henüz gösterilecek analiz yok'
+                      : 'Eşleşen analiz bulunamadı'
+                  }
+                >
+                  Yeni bir gösterge araştır veya filtreleri değiştir.
+                </Empty>
+              )}
+              {page === 'history' && total > 0 && (
+                <footer className="pagination">
+                  <span className="muted">
+                    {total} kayıt, sayfa {historyPage} / {Math.max(1, Math.ceil(total / 20))}
+                  </span>
+                  <div>
+                    <button
+                      disabled={historyPage <= 1}
+                      onClick={() => setHistoryPage((p) => p - 1)}
+                    >
+                      <ChevronLeft size={15} /> Önceki
+                    </button>
+                    <button
+                      disabled={historyPage * 20 >= total}
+                      onClick={() => setHistoryPage((p) => p + 1)}
+                    >
+                      Sonraki <ChevronRight size={15} />
+                    </button>
+                  </div>
+                </footer>
+              )}
+            </section>
+          </>
+        )}
+        {page === 'batch' && (
+          <BatchPage
+            config={config}
+            notify={notify}
+            fail={fail}
+            onFinished={() => setRevision((r) => r + 1)}
+            openRecord={(id) =>
+              api<Analysis>('/analyses/' + id)
+                .then(fullReport)
+                .catch(fail)
+            }
+          />
+        )}
+        {page === 'sources' && (
+          <SourcesPage
+            config={config}
+            setConfig={setConfig}
+            notify={notify}
+            fail={fail}
+            testing={testing}
+            testSource={testSource}
+            sourceTests={sourceTests}
+          />
+        )}
+        {page === 'settings' && (
+          <SettingsPage
+            theme={theme}
+            setTheme={setTheme}
+            compact={compact}
+            setCompact={setCompact}
+          />
+        )}
+      </main>
+      <footer className="colophon">
+        <span>Kanıtı kaynağıyla göster, hükmü analiste bırak.</span>
+        <span>Veriler bu bilgisayarda saklanır.</span>
+      </footer>
       {toast && (
         <div className="toast" role="status">
           <Check size={16} />
